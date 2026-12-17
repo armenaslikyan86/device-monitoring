@@ -1,0 +1,48 @@
+package dev.monitoring;
+
+import java.util.List;
+import java.util.UUID;
+
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.*;
+
+@RestController
+@RequestMapping("/api/devices")
+class DeviceController {
+    private final Devices devices;
+
+    DeviceController(Devices devices) {
+        this.devices = devices;
+    }
+
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    Devices.Registration register(@Valid @RequestBody Devices.Details details) {
+        return devices.register(details);
+    }
+
+    @GetMapping
+    List<Devices.Device> list(@RequestParam(defaultValue = "50") @Min(1) @Max(200) int limit,
+                              @RequestParam(defaultValue = "0") @Min(0) int offset) {
+        return devices.list(limit, offset);
+    }
+
+    @GetMapping("/{id}")
+    Devices.Device get(@PathVariable UUID id) {
+        return devices.get(id);
+    }
+
+    @PutMapping("/{id}")
+    Devices.Device update(@PathVariable UUID id, @Valid @RequestBody Devices.Details details) {
+        return devices.update(id, details);
+    }
+
+    @PostMapping("/{id}/deactivate")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void deactivate(@PathVariable UUID id) {
+        devices.deactivate(id);
+    }
+}

@@ -29,6 +29,7 @@ public class DeviceService {
         Device device = request.toDevice(UUID.randomUUID(), Device.Status.ACTIVE);
         String token = BearerTokens.generate();
         devices.insert(device, BearerTokens.hash(token));
+        LifecycleLog.afterCommit("event=device_registered deviceId={}", device.id());
         return new RegistrationResponse(DeviceResponse.from(device), token);
     }
 
@@ -44,6 +45,7 @@ public class DeviceService {
     public Device update(UUID id, DeviceRequest request) {
         Device device = request.toDevice(id, lockStatus(id));
         devices.updateDetails(device);
+        LifecycleLog.afterCommit("event=device_updated deviceId={}", id);
         return device;
     }
 
@@ -51,7 +53,8 @@ public class DeviceService {
     public void deactivate(UUID id) {
         if (lockStatus(id) == Device.Status.ACTIVE) {
             devices.deactivate(id);
-            alerts.closeForDevice(id);
+            int closed = alerts.closeForDevice(id);
+            LifecycleLog.afterCommit("event=device_deactivated deviceId={} alertsClosed={}", id, closed);
         }
     }
 

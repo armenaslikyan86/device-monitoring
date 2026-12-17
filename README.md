@@ -113,12 +113,16 @@ Lists accept `limit` (default 50, maximum 200) and `offset` (default 0). PUT tak
 
 Creation returns 201. Successful ingestion, deactivation and deletion return 204. Invalid input returns 400, missing or invalid credentials 401, insufficient permission 403, missing individual resources 404 and conflicting readings 409.
 
+## Follow an alert in the logs
+
+While using Swagger, run `docker compose logs -f api` in a second terminal. Match `event=alert_opened` and `event=alert_closed` by `alertId`. Repeated breaches and retries do not produce more opening events. [The walkthrough](docs/user-guide.md#check-the-logs) shows an example.
+
 ## Where to look in the code
 
 - [MonitoringService.record](src/main/java/dev/monitoring/service/MonitoringService.java) saves the reading and evaluates all matching rules in one database transaction.
 - [Domain records](src/main/java/dev/monitoring/domain) implement comparisons, retry detection and alert snapshots. [Repositories](src/main/java/dev/monitoring/repository) own all SQL.
 - [The database schema](src/main/resources/schema.sql) enforces one open alert per rule while preserving history.
 - [API security](src/main/java/dev/monitoring/config/ApiSecurity.java) separates operator and device permissions. Swagger UI and the [OpenAPI schema](http://127.0.0.1:8080/v3/api-docs) are readable without credentials.
-- [HTTP tests](src/test/java/dev/monitoring) cover management, authorization, input validation, thresholds, concurrency, retries and recovery.
+- [HTTP tests](src/test/java/dev/monitoring) cover management, authorization, input validation, thresholds, concurrency, retries and recovery. [Transaction tests](src/test/java/dev/monitoring/AlertTransactionTest.java) force a database error to verify rollback and check which events reach the logs.
 
 This is a single-instance local application. Operators query alerts through the API. The [architecture guide](docs/architecture.md) covers persistence, credentials and production considerations.

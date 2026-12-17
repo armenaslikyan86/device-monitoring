@@ -28,6 +28,8 @@ public class RuleService {
         devices.lockStatus(deviceId);
         AlertRule rule = request.toRule(deviceId, UUID.randomUUID());
         rules.insert(rule);
+        LifecycleLog.afterCommit("event=rule_created deviceId={} ruleId={} enabled={}",
+                deviceId, rule.id(), rule.enabled());
         return rule;
     }
 
@@ -44,10 +46,10 @@ public class RuleService {
         devices.lockStatus(deviceId);
         AlertRule current = get(deviceId, id);
         AlertRule replacement = request.toRule(deviceId, id);
-        if (current.requiresClosureOnUpdate(replacement)) {
-            alerts.closeForRule(id);
-        }
+        int closed = current.requiresClosureOnUpdate(replacement) ? alerts.closeForRule(id) : 0;
         rules.update(replacement);
+        LifecycleLog.afterCommit("event=rule_updated deviceId={} ruleId={} enabled={} alertsClosed={}",
+                deviceId, id, replacement.enabled(), closed);
         return replacement;
     }
 
@@ -57,7 +59,8 @@ public class RuleService {
         if (!rules.softDelete(deviceId, id)) {
             throw missingRule();
         }
-        alerts.closeForRule(id);
+        int closed = alerts.closeForRule(id);
+        LifecycleLog.afterCommit("event=rule_deleted deviceId={} ruleId={} alertsClosed={}", deviceId, id, closed);
     }
 
     private static ResourceNotFoundException missingRule() {

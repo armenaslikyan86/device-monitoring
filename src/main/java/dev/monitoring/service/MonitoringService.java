@@ -48,11 +48,22 @@ public class MonitoringService {
 
         metrics.insert(metric);
         for (AlertRule rule : rules.findEnabled(metric.deviceId(), metric.metricName())) {
-            if (rule.isViolatedBy(metric.value())) {
-                alerts.openIfAbsent(Alert.open(rule, metric));
-            } else {
-                alerts.closeOnRecovery(rule.id(), metric.timestamp());
-            }
+            evaluate(rule, metric);
+        }
+    }
+
+    private void evaluate(AlertRule rule, Metric metric) {
+        if (!rule.isViolatedBy(metric.value())) {
+            alerts.closeOnRecovery(rule.id(), metric.timestamp()).ifPresent(alertId ->
+                    LifecycleLog.afterCommit("event=alert_closed deviceId={} ruleId={} alertId={}",
+                            rule.deviceId(), rule.id(), alertId));
+            return;
+        }
+
+        Alert alert = Alert.open(rule, metric);
+        if (alerts.openIfAbsent(alert)) {
+            LifecycleLog.afterCommit("event=alert_opened deviceId={} ruleId={} alertId={} severity={}",
+                    alert.deviceId(), alert.ruleId(), alert.id(), alert.severity());
         }
     }
 

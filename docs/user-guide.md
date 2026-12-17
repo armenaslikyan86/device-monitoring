@@ -85,6 +85,17 @@ Return to **POST /api/metrics**. Replace the body with the following reading and
 
 Expect **204**. Repeat **GET /api/alerts** with the same device ID. **OPEN** should return `[]`. **CLOSED** should return the same alert ID with `closedAt` set to 10:15:30 UTC. The trigger value stays at 87.3. Use **GET /api/devices/{deviceId}/metrics** to see both measurements.
 
+### Check the logs
+
+With the API running, open a second terminal in the project folder and run `docker compose logs --tail=30 -f api`. Look for two lines like these, shown here with shortened IDs.
+
+```text
+event=alert_opened deviceId=d1 ruleId=r1 alertId=a1 severity=HIGH
+event=alert_closed deviceId=d1 ruleId=r1 alertId=a1
+```
+
+The same `alertId` appears when a reading opens an alert and when another reading closes it. Compare it with the ID in **GET /api/alerts**. The log timestamp is when the server processed the change. The API shows the measurement times. Press Ctrl+C to stop following logs.
+
 ## 7. Finish or try another scenario
 
 To reopen an alert, send a new breach with a later timestamp. To edit the rule, use **PUT /api/devices/{deviceId}/rules/{id}** with the device and rule IDs and the complete rule body. Set `enabled` to false to stop evaluation. Deactivate the device only after the walkthrough, as it cannot resume sending readings.

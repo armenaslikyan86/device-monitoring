@@ -45,6 +45,14 @@ The [schema](../src/main/resources/schema.sql) links metrics and rules to device
 - **One open alert.** H2 generates `open_rule_id` from the rule ID while `closed_at` is null. A unique constraint prevents two open rows for one rule. Closed rows have a null key, so earlier incidents remain available.
 - **Stable snapshots.** Alerts store the original metric name, trigger value, severity and opening time. The API derives status from the closing time. Soft deletion keeps the rule link valid.
 
+## Logging and rollback
+
+[LifecycleLog](../src/main/java/dev/monitoring/service/LifecycleLog.java) writes events after the transaction commits. The alert insert reports whether a new row was created. On recovery, H2’s `FINAL TABLE` returns the ID of the updated row in the same statement. Neither operation emits a transition when no row changes. Administrative changes such as deactivation report the number of alerts closed.
+
+Lifecycle events contain IDs, flags, counts and severity. They omit credentials, device metadata and measurements. Unexpected database errors in controllers return a generic 500 response and log the exception type. The database remains the source of truth if the process stops between commit and logging.
+
+[AlertTransactionTest](../src/test/java/dev/monitoring/AlertTransactionTest.java) creates a temporary unique index in its isolated H2 database so the second of two matching rules fails to open an alert. It checks that the reading, the first alert and its success log are all absent, then retries the reading with one rule.
+
 ## Runtime boundaries
 
 The Docker API runs as a non-root user with a named volume at `/app/data`. The host publishes port 8080 on loopback. Local JDK runs use `./data/`. The demo and [HTTP tests](../src/test/java/dev/monitoring) use an in-memory database and random ports.

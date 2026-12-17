@@ -2,6 +2,7 @@ package dev.monitoring.repository;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import dev.monitoring.domain.Alert;
@@ -16,29 +17,32 @@ public class AlertRepository {
         this.db = db;
     }
 
-    public void openIfAbsent(Alert alert) {
-        db.sql("""
+    public boolean openIfAbsent(Alert alert) {
+        return db.sql("""
                 insert into alerts (id, rule_id, metric_name, trigger_value, severity, opened_at)
                 select ?, ?, ?, ?, ?, ?
                 where not exists (select 1 from alerts where open_rule_id = ?)
                 """)
                 .params(alert.id(), alert.ruleId(), alert.metricName(), alert.triggerValue(),
                         alert.severity().name(), alert.openedAt(), alert.ruleId())
-                .update();
+                .update() == 1;
     }
 
-    public void closeOnRecovery(UUID ruleId, Instant measuredAt) {
-        db.sql("update alerts set closed_at = ? where open_rule_id = ?")
-                .params(measuredAt, ruleId).update();
+    public Optional<UUID> closeOnRecovery(UUID ruleId, Instant measuredAt) {
+        return db.sql("""
+                select id from final table (
+                    update alerts set closed_at = ? where open_rule_id = ?
+                )
+                """).params(measuredAt, ruleId).query(UUID.class).optional();
     }
 
-    public void closeForRule(UUID ruleId) {
-        db.sql("update alerts set closed_at = greatest(current_timestamp, opened_at) where open_rule_id = ?")
+    public int closeForRule(UUID ruleId) {
+        return db.sql("update alerts set closed_at = greatest(current_timestamp, opened_at) where open_rule_id = ?")
                 .param(ruleId).update();
     }
 
-    public void closeForDevice(UUID deviceId) {
-        db.sql("""
+    public int closeForDevice(UUID deviceId) {
+        return db.sql("""
                 update alerts set closed_at = greatest(current_timestamp, opened_at)
                 where open_rule_id in (select id from rules where device_id = ?)
                 """).param(deviceId).update();

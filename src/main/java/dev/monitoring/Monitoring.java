@@ -5,6 +5,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -18,6 +19,9 @@ import org.springframework.web.server.ResponseStatusException;
 
 @Service
 class Monitoring {
+    @Schema(example = """
+            {"metricName":"temperature","value":87.3,"timestamp":"2026-03-20T10:15:00Z"}
+            """)
     record Metric(@NotBlank @Size(max = 80) String metricName,
                   @NotNull @Digits(integer = 18, fraction = 9) BigDecimal value,
                   @NotNull @PastOrPresent Instant timestamp) {}

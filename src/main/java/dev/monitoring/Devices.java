@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import org.springframework.http.HttpStatus;
@@ -18,6 +19,9 @@ import tools.jackson.databind.json.JsonMapper;
 
 @Service
 class Devices {
+    @Schema(example = """
+            {"name":"Warehouse-A Temp Sensor","type":"SENSOR","location":"Building 3","attributes":{"vendor":"Acme"}}
+            """)
     record Details(@NotBlank @Size(max = 120) String name,
                    @NotBlank @Size(max = 50) String type,
                    @NotBlank @Size(max = 200) String location,

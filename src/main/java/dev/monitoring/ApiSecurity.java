@@ -32,6 +32,8 @@ class ApiSecurity {
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .csrf(csrf -> csrf.disable())
                 .authorizeHttpRequests(auth -> auth
+                        .requestMatchers(HttpMethod.GET, "/swagger-ui.html", "/swagger-ui/**",
+                                "/v3/api-docs", "/v3/api-docs/swagger-config").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/metrics").hasAuthority("DEVICE")
                         .anyRequest().hasAuthority("OPERATOR"))
                 .oauth2ResourceServer(server -> server.opaqueToken(opaque -> opaque.introspector(tokens)))

@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -31,6 +32,9 @@ class Rules {
         }
     }
 
+    @Schema(example = """
+            {"metricName":"temperature","operator":"GREATER_THAN","threshold":80.0,"severity":"HIGH","enabled":true}
+            """)
     record Definition(@NotBlank @Size(max = 80) String metricName,
                       @NotNull Operator operator,
                       @NotNull @Digits(integer = 18, fraction = 9) BigDecimal threshold,

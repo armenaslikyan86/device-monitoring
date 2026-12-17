@@ -3,6 +3,8 @@ package dev.monitoring;
 import java.util.List;
 import java.util.UUID;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -18,6 +20,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+@Tag(name = "Alert rules")
 @RestController
 @RequestMapping("/api/devices/{deviceId}/rules")
 class RuleController {
@@ -27,12 +30,14 @@ class RuleController {
         this.rules = rules;
     }
 
+    @Operation(summary = "Create an alert rule")
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     Rules.Rule create(@PathVariable UUID deviceId, @Valid @RequestBody Rules.Definition rule) {
         return rules.create(deviceId, rule);
     }
 
+    @Operation(summary = "List rules for a device")
     @GetMapping
     List<Rules.Rule> list(@PathVariable UUID deviceId,
                           @RequestParam(defaultValue = "50") @Min(1) @Max(200) int limit,
@@ -40,17 +45,20 @@ class RuleController {
         return rules.list(deviceId, limit, offset);
     }
 
+    @Operation(summary = "View a rule")
     @GetMapping("/{id}")
     Rules.Rule get(@PathVariable UUID deviceId, @PathVariable UUID id) {
         return rules.get(deviceId, id);
     }
 
+    @Operation(summary = "Replace a rule or change its enabled flag")
     @PutMapping("/{id}")
     Rules.Rule update(@PathVariable UUID deviceId, @PathVariable UUID id,
                       @Valid @RequestBody Rules.Definition rule) {
         return rules.update(deviceId, id, rule);
     }
 
+    @Operation(summary = "Delete a rule and preserve its alert history")
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void delete(@PathVariable UUID deviceId, @PathVariable UUID id) {

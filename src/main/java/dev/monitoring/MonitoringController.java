@@ -4,6 +4,8 @@ import java.security.Principal;
 import java.util.List;
 import java.util.UUID;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -26,12 +28,15 @@ class MonitoringController {
         this.monitoring = monitoring;
     }
 
+    @Operation(summary = "Submit a reading as the authenticated device", tags = "Metrics",
+            security = @SecurityRequirement(name = "device"))
     @PostMapping("/metrics")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void record(Principal device, @Valid @RequestBody Monitoring.Metric metric) {
         monitoring.record(UUID.fromString(device.getName()), metric);
     }
 
+    @Operation(summary = "View device readings, newest first", tags = "Metrics")
     @GetMapping("/devices/{deviceId}/metrics")
     List<Monitoring.Metric> metrics(@PathVariable UUID deviceId,
                                     @RequestParam(defaultValue = "50") @Min(1) @Max(200) int limit,
@@ -39,6 +44,7 @@ class MonitoringController {
         return monitoring.metrics(deviceId, limit, offset);
     }
 
+    @Operation(summary = "View alerts by device or status", tags = "Alerts")
     @GetMapping("/alerts")
     List<Monitoring.Alert> alerts(@RequestParam(required = false) UUID deviceId,
                                   @RequestParam(required = false) Monitoring.Status status,

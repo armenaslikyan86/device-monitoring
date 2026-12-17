@@ -46,7 +46,7 @@ class Monitoring {
         if (devices.lock(deviceId) == Devices.Status.INACTIVE) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Device is inactive");
         }
-        if (isRetry(deviceId, metric)) {
+        if (isDuplicateOrRejectStale(deviceId, metric)) {
             return;
         }
         db.sql("insert into metrics (device_id, metric_name, reading, measured_at) values (?, ?, ?, ?)")
@@ -56,7 +56,7 @@ class Monitoring {
         }
     }
 
-    private boolean isRetry(UUID deviceId, Metric metric) {
+    private boolean isDuplicateOrRejectStale(UUID deviceId, Metric metric) {
         var latest = db.sql(READINGS + " and metric_name = ? order by measured_at desc limit 1")
                 .params(deviceId, metric.metricName()).query(Metric.class).optional();
         if (latest.isEmpty() || metric.timestamp().isAfter(latest.get().timestamp())) {
@@ -90,13 +90,15 @@ class Monitoring {
 
     List<Alert> alerts(UUID deviceId, Status status, int limit, int offset) {
         return db.sql("""
-                select a.id, r.device_id, a.rule_id, a.metric_name, a.trigger_value, a.severity,
-                       a.opened_at, a.closed_at,
-                       case when a.closed_at is null then 'OPEN' else 'CLOSED' end as status
-                from alerts a join rules r on r.id = a.rule_id
-                where (:device is null or r.device_id = :device)
-                  and (:status is null or (:status = 'OPEN') = (a.closed_at is null))
-                order by a.opened_at desc, a.id limit :limit offset :offset
+                with history as (
+                    select a.id, r.device_id, a.rule_id, a.metric_name, a.trigger_value, a.severity,
+                           a.opened_at, a.closed_at,
+                           case when a.closed_at is null then 'OPEN' else 'CLOSED' end as status
+                    from alerts a join rules r on r.id = a.rule_id
+                )
+                select * from history
+                where (:device is null or device_id = :device) and (:status is null or status = :status)
+                order by opened_at desc, id limit :limit offset :offset
                 """).param("device", deviceId).param("status", status == null ? null : status.name())
                 .param("limit", limit).param("offset", offset).query(Alert.class).list();
     }

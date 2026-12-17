@@ -19,6 +19,7 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.oauth2.core.DefaultOAuth2AuthenticatedPrincipal;
 import org.springframework.security.oauth2.server.resource.introspection.BadOpaqueTokenException;
+import org.springframework.security.oauth2.server.resource.introspection.OpaqueTokenIntrospector;
 import org.springframework.security.web.SecurityFilterChain;
 
 @Configuration
@@ -26,29 +27,33 @@ class ApiSecurity {
     private static final SecureRandom RANDOM = new SecureRandom();
 
     @Bean
-    SecurityFilterChain api(HttpSecurity http, JdbcClient db,
-                            @Value("${OPERATOR_TOKEN:}") String operatorToken) throws Exception {
-        if (!operatorToken.matches("[A-Za-z0-9_-]{32,128}")) {
-            throw new IllegalStateException("Set OPERATOR_TOKEN to a random 32–128 character URL-safe token");
-        }
-        byte[] operatorHash = hash(operatorToken);
+    SecurityFilterChain api(HttpSecurity http, OpaqueTokenIntrospector tokens) throws Exception {
         return http
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .csrf(csrf -> csrf.disable())
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.POST, "/api/metrics").hasAuthority("DEVICE")
                         .anyRequest().hasAuthority("OPERATOR"))
-                .oauth2ResourceServer(server -> server.opaqueToken(opaque -> opaque.introspector(token -> {
-                    byte[] digest = hash(token);
-                    if (MessageDigest.isEqual(digest, operatorHash)) {
-                        return principal("operator", "OPERATOR");
-                    }
-                    UUID deviceId = db.sql("select id from devices where token_hash = ?")
-                            .param(digest).query(UUID.class).optional()
-                            .orElseThrow(() -> new BadOpaqueTokenException("Invalid token"));
-                    return principal(deviceId.toString(), "DEVICE");
-                })))
+                .oauth2ResourceServer(server -> server.opaqueToken(opaque -> opaque.introspector(tokens)))
                 .build();
+    }
+
+    @Bean
+    OpaqueTokenIntrospector tokens(JdbcClient db, @Value("${OPERATOR_TOKEN:}") String operatorToken) {
+        if (!operatorToken.matches("[A-Za-z0-9_-]{32,128}")) {
+            throw new IllegalStateException("Set OPERATOR_TOKEN to a random 32–128 character URL-safe token");
+        }
+        byte[] operatorHash = hash(operatorToken);
+        return token -> {
+            byte[] digest = hash(token);
+            if (MessageDigest.isEqual(digest, operatorHash)) {
+                return principal("operator", "OPERATOR");
+            }
+            UUID deviceId = db.sql("select id from devices where token_hash = ?")
+                    .param(digest).query(UUID.class).optional()
+                    .orElseThrow(() -> new BadOpaqueTokenException("Invalid token"));
+            return principal(deviceId.toString(), "DEVICE");
+        };
     }
 
     private static DefaultOAuth2AuthenticatedPrincipal principal(String name, String authority) {

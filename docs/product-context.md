@@ -15,6 +15,8 @@ An operator wants to know which devices need attention now and what happened ear
 
 Each device can report several metrics. Several rules may watch the same metric independently. The sender's token identifies the device. A reading only affects enabled rules on that device with the exact, case-sensitive metric name.
 
+See the [database diagram](architecture.md#database-relationships) for the primary keys and the links between these four tables.
+
 ## One rule over time
 
 For the rule `temperature GREATER_THAN 80`, timestamps below are UTC. A normal reading at exactly 80 closes the alert because the comparison is strict.

@@ -4,7 +4,7 @@
 
 A Spring Boot API that registers devices, accepts measurements and opens or closes alerts as readings cross operator-defined thresholds. Operators can query open alerts and their history.
 
-**[Step-by-step Swagger guide](docs/user-guide.md)** · [Domain and alert lifecycle](docs/product-context.md) · [Architecture diagram and code tour](docs/architecture.md)
+**[Step-by-step Swagger guide](docs/user-guide.md)** · [Domain and alert lifecycle](docs/product-context.md) · [Architecture and code tour](docs/architecture.md) · [Database diagram](docs/architecture.md#database-relationships)
 
 ## Quick start with Docker
 

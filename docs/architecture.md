@@ -37,13 +37,70 @@ flowchart TD
 
 [Domain tests](../src/test/java/dev/monitoring/domain) run without Spring or H2. The [HTTP tests](../src/test/java/dev/monitoring) exercise the same decisions through security, validation, transactions and the database.
 
+## Database relationships
+
+```mermaid
+erDiagram
+    devices ||--o{ metrics : reports
+    devices ||..o{ rules : has
+    rules ||..o{ alerts : triggers
+
+    devices {
+        uuid id PK
+        varchar name
+        varchar type
+        varchar location
+        varchar attributes
+        varchar status
+        binary token_hash UK
+    }
+    metrics {
+        uuid device_id PK, FK
+        varchar metric_name PK
+        timestamp measured_at PK
+        numeric reading
+    }
+    rules {
+        uuid id PK
+        uuid device_id FK
+        varchar metric_name
+        varchar operator
+        numeric threshold
+        varchar severity
+        boolean enabled
+        boolean deleted
+    }
+    alerts {
+        uuid id PK
+        uuid rule_id FK
+        varchar metric_name
+        numeric trigger_value
+        varchar severity
+        timestamp opened_at
+        timestamp closed_at
+        uuid open_rule_id UK "Generated for open alerts only"
+    }
+```
+
+**PK** identifies a row, **FK** references a parent row and **UK** marks a unique key. Each device can have many metrics and rules. Each rule can have many historical alerts but only one open alert.
+
+| Foreign key in [schema.sql](../src/main/resources/schema.sql) | Child column | Parent column |
+| --- | --- | --- |
+| `fk_metrics_device` | `metrics.device_id` | `devices.id` |
+| `fk_rules_device` | `rules.device_id` | `devices.id` |
+| `fk_alerts_rule` | `alerts.rule_id` | `rules.id` |
+
+**How a reading finds its rules.** The three PK fields in `metrics` form one composite key. A device can report temperature and humidity at the same instant. Each reading is evaluated against all enabled rules matching its device ID and metric name. This is why a metric has no single rule ID.
+
+**How an alert identifies its device.** Follow `alerts.rule_id` to `rules.id`, then `rules.device_id` to `devices.id`. The API uses this join to return `deviceId`. The alert stores a snapshot of the trigger so its history survives rule edits.
+
 ## What protects the history
 
-The [schema](../src/main/resources/schema.sql) links metrics and rules to devices and alerts to rules. A metric's primary key is the combination of device, metric name and measurement time. Each rule stays attached to its original device.
-
 - **Concurrent submissions.** The device row lock serializes writes for that device, including rule changes and deactivation. Different devices can proceed independently. The tradeoff is that a single high-volume device can queue behind its own writes.
-- **One open alert.** H2 generates `open_rule_id` from the rule ID while `closed_at` is null. A unique constraint prevents two open rows for one rule. Closed rows have a null key, so earlier incidents remain available.
+- **One open alert.** H2 generates `open_rule_id` from the rule ID while `closed_at` is null. The unique constraint `uq_alerts_open_rule` prevents two open rows for one rule. Closed rows have a null key, so earlier incidents remain available.
 - **Stable snapshots.** Alerts store the original metric name, trigger value, severity and opening time. The API derives status from the closing time. Soft deletion keeps the rule link valid.
+
+The schema uses `CREATE TABLE IF NOT EXISTS`. New databases receive the constraint names shown in the SQL. Existing databases keep their original constraint names, data and enforcement rules.
 
 ## Logging and rollback
 

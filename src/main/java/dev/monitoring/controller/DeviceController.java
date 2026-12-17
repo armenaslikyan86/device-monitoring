@@ -1,8 +1,12 @@
-package dev.monitoring;
+package dev.monitoring.controller;
 
 import java.util.List;
 import java.util.UUID;
 
+import dev.monitoring.dto.DeviceRequest;
+import dev.monitoring.dto.DeviceResponse;
+import dev.monitoring.dto.RegistrationResponse;
+import dev.monitoring.service.DeviceService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -23,36 +27,36 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/devices")
 class DeviceController {
-    private final Devices devices;
+    private final DeviceService devices;
 
-    DeviceController(Devices devices) {
+    DeviceController(DeviceService devices) {
         this.devices = devices;
     }
 
     @Operation(summary = "Register a device and return its token once")
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    Devices.Registration register(@Valid @RequestBody Devices.Details details) {
+    RegistrationResponse register(@Valid @RequestBody DeviceRequest details) {
         return devices.register(details);
     }
 
     @Operation(summary = "List devices")
     @GetMapping
-    List<Devices.Device> list(@RequestParam(defaultValue = "50") @Min(1) @Max(200) int limit,
+    List<DeviceResponse> list(@RequestParam(defaultValue = "50") @Min(1) @Max(200) int limit,
                               @RequestParam(defaultValue = "0") @Min(0) int offset) {
-        return devices.list(limit, offset);
+        return devices.list(limit, offset).stream().map(DeviceResponse::from).toList();
     }
 
     @Operation(summary = "View a device")
     @GetMapping("/{id}")
-    Devices.Device get(@PathVariable UUID id) {
-        return devices.get(id);
+    DeviceResponse get(@PathVariable UUID id) {
+        return DeviceResponse.from(devices.get(id));
     }
 
     @Operation(summary = "Replace device details")
     @PutMapping("/{id}")
-    Devices.Device update(@PathVariable UUID id, @Valid @RequestBody Devices.Details details) {
-        return devices.update(id, details);
+    DeviceResponse update(@PathVariable UUID id, @Valid @RequestBody DeviceRequest details) {
+        return DeviceResponse.from(devices.update(id, details));
     }
 
     @Operation(summary = "Deactivate a device and close its alerts")

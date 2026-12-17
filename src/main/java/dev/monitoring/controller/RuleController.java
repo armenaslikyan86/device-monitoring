@@ -1,8 +1,11 @@
-package dev.monitoring;
+package dev.monitoring.controller;
 
 import java.util.List;
 import java.util.UUID;
 
+import dev.monitoring.dto.RuleRequest;
+import dev.monitoring.dto.RuleResponse;
+import dev.monitoring.service.RuleService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -24,38 +27,38 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/devices/{deviceId}/rules")
 class RuleController {
-    private final Rules rules;
+    private final RuleService rules;
 
-    RuleController(Rules rules) {
+    RuleController(RuleService rules) {
         this.rules = rules;
     }
 
     @Operation(summary = "Create an alert rule")
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    Rules.Rule create(@PathVariable UUID deviceId, @Valid @RequestBody Rules.Definition rule) {
-        return rules.create(deviceId, rule);
+    RuleResponse create(@PathVariable UUID deviceId, @Valid @RequestBody RuleRequest rule) {
+        return RuleResponse.from(rules.create(deviceId, rule));
     }
 
     @Operation(summary = "List rules for a device")
     @GetMapping
-    List<Rules.Rule> list(@PathVariable UUID deviceId,
-                          @RequestParam(defaultValue = "50") @Min(1) @Max(200) int limit,
-                          @RequestParam(defaultValue = "0") @Min(0) int offset) {
-        return rules.list(deviceId, limit, offset);
+    List<RuleResponse> list(@PathVariable UUID deviceId,
+                            @RequestParam(defaultValue = "50") @Min(1) @Max(200) int limit,
+                            @RequestParam(defaultValue = "0") @Min(0) int offset) {
+        return rules.list(deviceId, limit, offset).stream().map(RuleResponse::from).toList();
     }
 
     @Operation(summary = "View a rule")
     @GetMapping("/{id}")
-    Rules.Rule get(@PathVariable UUID deviceId, @PathVariable UUID id) {
-        return rules.get(deviceId, id);
+    RuleResponse get(@PathVariable UUID deviceId, @PathVariable UUID id) {
+        return RuleResponse.from(rules.get(deviceId, id));
     }
 
     @Operation(summary = "Replace a rule or change its enabled flag")
     @PutMapping("/{id}")
-    Rules.Rule update(@PathVariable UUID deviceId, @PathVariable UUID id,
-                      @Valid @RequestBody Rules.Definition rule) {
-        return rules.update(deviceId, id, rule);
+    RuleResponse update(@PathVariable UUID deviceId, @PathVariable UUID id,
+                        @Valid @RequestBody RuleRequest rule) {
+        return RuleResponse.from(rules.update(deviceId, id, rule));
     }
 
     @Operation(summary = "Delete a rule and preserve its alert history")

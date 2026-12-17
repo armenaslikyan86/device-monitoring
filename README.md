@@ -46,7 +46,7 @@ Use JDK 21 and the included Maven wrapper. On Windows, use `mvnw.cmd` in place o
 | Command | Purpose |
 | --- | --- |
 | `./mvnw -q -Dtest=WarehouseDemoTest test` | Run the warehouse demo |
-| `./mvnw clean verify` | Run the [HTTP tests](src/test/java/dev/monitoring) and build the executable JAR |
+| `./mvnw clean verify` | Run the [full test suite](src/test/java/dev/monitoring) and build the executable JAR |
 | `./mvnw spring-boot:run` | Run the API after setting `OPERATOR_TOKEN` as above |
 
 The local server uses the same address and saves data in `./data/`. Run one server at a time.
@@ -115,9 +115,10 @@ Creation returns 201. Successful ingestion, deactivation and deletion return 204
 
 ## Where to look in the code
 
-- [Monitoring.record](src/main/java/dev/monitoring/Monitoring.java) saves the reading and evaluates all matching rules in one database transaction.
+- [MonitoringService.record](src/main/java/dev/monitoring/service/MonitoringService.java) saves the reading and evaluates all matching rules in one database transaction.
+- [Domain records](src/main/java/dev/monitoring/domain) implement comparisons, retry detection and alert snapshots. [Repositories](src/main/java/dev/monitoring/repository) own all SQL.
 - [The database schema](src/main/resources/schema.sql) enforces one open alert per rule while preserving history.
-- [API security](src/main/java/dev/monitoring/ApiSecurity.java) separates operator and device permissions. Swagger UI and the [OpenAPI schema](http://127.0.0.1:8080/v3/api-docs) are readable without credentials.
+- [API security](src/main/java/dev/monitoring/config/ApiSecurity.java) separates operator and device permissions. Swagger UI and the [OpenAPI schema](http://127.0.0.1:8080/v3/api-docs) are readable without credentials.
 - [HTTP tests](src/test/java/dev/monitoring) cover management, authorization, input validation, thresholds, concurrency, retries and recovery.
 
 This is a single-instance local application. Operators query alerts through the API. The [architecture guide](docs/architecture.md) covers persistence, credentials and production considerations.

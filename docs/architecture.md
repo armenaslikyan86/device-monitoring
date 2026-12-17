@@ -2,30 +2,40 @@
 
 [Quick start](../README.md) · [User guide](user-guide.md) · [Product context](product-context.md)
 
-One Spring Boot process owns the API, rule evaluation and embedded H2 database. When a device receives a successful response, the reading and its alert changes have committed together. Operators can query the result immediately.
+A single Spring Boot process handles the HTTP API, evaluates rules and writes to embedded H2. A successful submission means the reading and its alert changes have committed together. Operators can query the result immediately.
 
 ```mermaid
-flowchart LR
-    O[Operator or Swagger UI] -->|Operator token| S
-    D[Physical device] -->|Device token| S
-    subgraph App[Spring Boot]
-        S[Spring Security] -->|Manage devices and rules| C[DeviceController and RuleController]
-        S -->|Submit readings| M[MonitoringController]
-        C --> DR[Devices and Rules]
-        S -->|Query readings and alerts| M
-        M --> E[Monitoring]
-        E -->|Lock device and find rules| DR
-        DR -->|JDBC| H[(Embedded H2)]
-        E -->|Readings and alerts| H
-    end
+flowchart TD
+    O[Operator or Swagger UI] -->|Operator token| S[Spring Security]
+    D[Device] -->|Device token| S
+    S --> C[REST controllers]
+    C -->|Validated requests| W[Application services]
+    W -->|Decisions| M[Domain records and operators]
+    W -->|Reads and writes| R[JDBC repositories]
+    S -->|Device token lookup| R
+    R --> H[(Embedded H2)]
 ```
 
-## Follow a reading through the code
+## Where to start
 
-1. [ApiSecurity](../src/main/java/dev/monitoring/ApiSecurity.java) authenticates the opaque bearer token. Device registration returns a random token once and saves its SHA-256 digest. Only a device can submit readings. Management and history require the operator credential.
-2. [MonitoringController](../src/main/java/dev/monitoring/MonitoringController.java) validates the request and takes the device ID from the authenticated principal. [Monitoring.record](../src/main/java/dev/monitoring/Monitoring.java) starts the transaction and locks that device row.
-3. [Devices](../src/main/java/dev/monitoring/Devices.java) supplies the status. Monitoring rejects inactive devices and stale or conflicting readings, and treats a retry of the latest reading as a no-op.
-4. Monitoring stores a new measurement and asks [Rules](../src/main/java/dev/monitoring/Rules.java) for enabled rules watching that metric. It compares decimal values and opens or closes an alert for each rule as needed. A failure rolls back the reading and all of those transitions.
+| Package | Responsibility |
+| --- | --- |
+| [controller](../src/main/java/dev/monitoring/controller) | HTTP routes, authenticated device identity, validation and error responses |
+| [dto](../src/main/java/dev/monitoring/dto) | JSON request and response shapes, Swagger examples and conversions |
+| [service](../src/main/java/dev/monitoring/service) | Transaction boundaries and workflows for devices, rules and readings |
+| [domain](../src/main/java/dev/monitoring/domain) | Plain Java records and enums for comparisons, retries and alert snapshots |
+| [repository](../src/main/java/dev/monitoring/repository) | Parameterized SQL, row mapping and locking for each table |
+| [config](../src/main/java/dev/monitoring/config) and [security](../src/main/java/dev/monitoring/security) | Swagger configuration, authorization, token generation and hashing |
+
+## Follow one reading
+
+1. [ApiSecurity](../src/main/java/dev/monitoring/config/ApiSecurity.java) looks up the device by the SHA-256 digest of its bearer token. Only a device can submit readings. Management and history require the operator credential.
+2. [MonitoringController](../src/main/java/dev/monitoring/controller/MonitoringController.java) validates the JSON and combines it with the authenticated device ID. The client cannot supply a different ID in the request.
+3. [MonitoringService.record](../src/main/java/dev/monitoring/service/MonitoringService.java) starts a transaction, locks the device row and checks its status. [Metric](../src/main/java/dev/monitoring/domain/Metric.java) identifies a retry of the latest reading. Older or conflicting readings are rejected.
+4. For a new reading, the service saves it and loads the enabled rules for that device and metric. [AlertRule](../src/main/java/dev/monitoring/domain/AlertRule.java) compares the value to its threshold. A temperature of 87.3 violates a rule of greater than 80.
+5. [AlertRepository](../src/main/java/dev/monitoring/repository/AlertRepository.java) inserts the trigger snapshot only if no alert is open. A later reading of 75 closes the incident using the measurement time. A failure rolls back the reading and all alert changes for that request.
+
+[Domain tests](../src/test/java/dev/monitoring/domain) run without Spring or H2. The [HTTP tests](../src/test/java/dev/monitoring) exercise the same decisions through security, validation, transactions and the database.
 
 ## What protects the history
 

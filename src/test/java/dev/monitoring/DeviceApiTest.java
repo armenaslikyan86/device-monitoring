@@ -74,6 +74,17 @@ class DeviceApiTest extends ApiTestSupport {
     }
 
     @Test
+    void oversizedAttributesLeaveStoredDetailsIntact() {
+        Sensor sensor = register();
+        var before = get(sensor.path());
+        String invalid = WAREHOUSE.replace("Acme", "x".repeat(8180));
+
+        request("PUT", sensor.path(), OPERATOR, invalid, 400);
+
+        assertThat(get(sensor.path())).isEqualTo(before);
+    }
+
+    @Test
     void invalidInputIsRejectedBeforeWriting() {
         Sensor sensor = register();
         request("POST", "/devices", OPERATOR, WAREHOUSE.replace("Building 3", " "), 400);

@@ -1,0 +1,66 @@
+package dev.monitoring.service;
+
+import java.util.List;
+import java.util.UUID;
+
+import dev.monitoring.domain.AlertRule;
+import dev.monitoring.dto.RuleRequest;
+import dev.monitoring.exception.ResourceNotFoundException;
+import dev.monitoring.repository.AlertRepository;
+import dev.monitoring.repository.RuleRepository;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+public class RuleService {
+    private final DeviceService devices;
+    private final RuleRepository rules;
+    private final AlertRepository alerts;
+
+    public RuleService(DeviceService devices, RuleRepository rules, AlertRepository alerts) {
+        this.devices = devices;
+        this.rules = rules;
+        this.alerts = alerts;
+    }
+
+    @Transactional
+    public AlertRule create(UUID deviceId, RuleRequest request) {
+        devices.lockStatus(deviceId);
+        AlertRule rule = request.toRule(deviceId, UUID.randomUUID());
+        rules.insert(rule);
+        return rule;
+    }
+
+    public AlertRule get(UUID deviceId, UUID id) {
+        return rules.findById(deviceId, id).orElseThrow(RuleService::missingRule);
+    }
+
+    public List<AlertRule> list(UUID deviceId, int limit, int offset) {
+        return rules.findByDevice(deviceId, limit, offset);
+    }
+
+    @Transactional
+    public AlertRule update(UUID deviceId, UUID id, RuleRequest request) {
+        devices.lockStatus(deviceId);
+        AlertRule current = get(deviceId, id);
+        AlertRule replacement = request.toRule(deviceId, id);
+        if (current.requiresClosureOnUpdate(replacement)) {
+            alerts.closeForRule(id);
+        }
+        rules.update(replacement);
+        return replacement;
+    }
+
+    @Transactional
+    public void delete(UUID deviceId, UUID id) {
+        devices.lockStatus(deviceId);
+        if (!rules.softDelete(deviceId, id)) {
+            throw missingRule();
+        }
+        alerts.closeForRule(id);
+    }
+
+    private static ResourceNotFoundException missingRule() {
+        return new ResourceNotFoundException("Rule not found");
+    }
+}

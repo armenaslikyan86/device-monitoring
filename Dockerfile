@@ -6,7 +6,6 @@ ENV MAVEN_CONFIG=/home/builder/.m2
 COPY pom.xml ./
 COPY src/ src/
 RUN mvn -B -ntp verify
-CMD ["mvn", "-o", "-q", "-Dtest=WarehouseDemoTest", "test"]
 
 FROM eclipse-temurin:21-jre-jammy
 WORKDIR /app

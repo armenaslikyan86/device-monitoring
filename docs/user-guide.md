@@ -2,7 +2,7 @@
 
 [Quick start](../README.md) · [Product context](product-context.md) · [Architecture](architecture.md)
 
-Use Docker and a browser to register a temperature sensor, set a threshold and watch it recover. The example uses the live API and saves data. For an automatic run that leaves no data behind, use `docker compose run --rm --build demo` instead.
+Use Swagger UI to register a sensor, configure a temperature threshold and check when an alert opens and closes. These requests save data in the local database.
 
 ## 1. Start the API
 
@@ -32,7 +32,7 @@ When the logs show `Started MonitoringApplication`, press Ctrl+C to stop followi
 2. Copy the operator token from that terminal. On macOS use `printf %s "$OPERATOR_TOKEN" | pbcopy`. On Windows use `Set-Clipboard -Value $env:OPERATOR_TOKEN`. On Linux with Wayland use `printf %s "$OPERATOR_TOKEN" | wl-copy`, or display it privately with `echo "$OPERATOR_TOKEN"` and copy the value.
 3. Click **Authorize** at the top. Under **operator**, paste just the token, click **Authorize**, then **Close**. Leave **device** empty for now.
 
-Use disposable credentials for a screen share. Swagger displays request headers and the registration response can contain a secret. Do not share those sections. Reloading the page clears Swagger authorization.
+Keep request headers and registration responses private. They contain credentials. Reloading the page clears Swagger authorization.
 
 ## 3. Register a device
 
@@ -45,7 +45,7 @@ Under **Server response**, check for **201**. Save both values from the actual r
 | `device.id` | The `deviceId` field in rule and history requests |
 | `deviceToken` | The **device** authorization field for sending readings |
 
-Registration returns the token once. If you lose it during a demo, register a fresh device and use its new ID and token together.
+Registration returns the device token only once. Store it securely. If you lose the token, deactivate the old device and register a replacement.
 
 ## 4. Create the rule
 
@@ -96,9 +96,9 @@ event=alert_closed deviceId=d1 ruleId=r1 alertId=a1
 
 The same `alertId` appears when a reading opens an alert and when another reading closes it. Compare it with the ID in **GET /api/alerts**. The log timestamp is when the server processed the change. The API shows the measurement times. Press Ctrl+C to stop following logs.
 
-## 7. Finish or try another scenario
+## 7. Manage the rule and stop the API
 
-To reopen an alert, send a new breach with a later timestamp. To edit the rule, use **PUT /api/devices/{deviceId}/rules/{id}** with the device and rule IDs and the complete rule body. Set `enabled` to false to stop evaluation. Deactivate the device only after the walkthrough, as it cannot resume sending readings.
+A later reading above the threshold opens a new alert. To edit the rule, use **PUT /api/devices/{deviceId}/rules/{id}** with the device and rule IDs and the complete rule body. Set `enabled` to false to stop evaluation. Deactivating a device stops further submissions permanently.
 
 Close the Swagger tab, clear your clipboard and run `docker compose down`. Saved data stays in the named volume. Clear the terminal credential with `unset OPERATOR_TOKEN` in Bash or Zsh, or `Remove-Item Env:OPERATOR_TOKEN` in PowerShell.
 

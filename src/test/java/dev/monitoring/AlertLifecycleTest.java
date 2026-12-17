@@ -4,18 +4,20 @@ import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-class WarehouseDemoTest extends ApiTestSupport {
+class AlertLifecycleTest extends ApiTestSupport {
     @Test
     void warehouseTemperatureRecovers() {
         Sensor sensor = register();
         var device = get(sensor.path());
         assertThat(device.get("status").asString()).isEqualTo("ACTIVE");
-        System.out.printf("Registered %s in %s%n", device.get("name").asString(), device.get("location").asString());
+        assertThat(device.get("name").asString()).isEqualTo("Warehouse-A Temp Sensor");
+        assertThat(device.get("location").asString()).isEqualTo("Building 3");
 
         String ruleId = createRule(sensor, HOT);
         var rule = get(sensor.rules() + "/" + ruleId);
-        System.out.printf("Watching %s > %.1f (%s)%n", rule.get("metricName").asString(),
-                rule.get("threshold").asDouble(), rule.get("severity").asString());
+        assertThat(rule.get("metricName").asString()).isEqualTo("temperature");
+        assertThat(rule.get("threshold").asDouble()).isEqualTo(80.0);
+        assertThat(rule.get("severity").asString()).isEqualTo("HIGH");
 
         measure(sensor, "temperature", "87.3", 0);
         var open = get(sensor.alerts() + "&status=OPEN");
@@ -29,7 +31,6 @@ class WarehouseDemoTest extends ApiTestSupport {
         assertThat(alert.get("status").asString()).isEqualTo("OPEN");
         assertThat(alert.get("openedAt").asString()).isEqualTo("2026-03-20T10:15:00Z");
         assertThat(alert.get("closedAt").isNull()).isTrue();
-        System.out.printf("87.3 -> OPEN    %s at %s%n", alert.get("id").asString(), alert.get("openedAt").asString());
 
         measure(sensor, "temperature", "75.0", 30);
         assertThat(get(sensor.alerts() + "&status=OPEN").size()).isZero();
@@ -40,6 +41,5 @@ class WarehouseDemoTest extends ApiTestSupport {
         assertThat(recovered.get("status").asString()).isEqualTo("CLOSED");
         assertThat(recovered.get("closedAt").asString()).isEqualTo("2026-03-20T10:15:30Z");
         assertThat(recovered.get("triggerValue")).isEqualTo(alert.get("triggerValue"));
-        System.out.printf("75.0 -> CLOSED  %s at %s%n", recovered.get("id").asString(), recovered.get("closedAt").asString());
     }
 }

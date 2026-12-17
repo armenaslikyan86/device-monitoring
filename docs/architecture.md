@@ -112,6 +112,6 @@ Lifecycle events contain IDs, flags, counts and severity. They omit credentials,
 
 ## Runtime boundaries
 
-The Docker API runs as a non-root user with a named volume at `/app/data`. The host publishes port 8080 on loopback. Local JDK runs use `./data/`. The demo and [HTTP tests](../src/test/java/dev/monitoring) use an in-memory database and random ports.
+The Docker API runs as a non-root user with a named volume at `/app/data`. The host publishes port 8080 on loopback. Local JDK runs use `./data/`. The [HTTP tests](../src/test/java/dev/monitoring) use an in-memory database and random ports.
 
 Swagger UI and its OpenAPI schema can be read without credentials. Operations still require the appropriate token. This local single-instance design uses one operator credential and long-lived device tokens. Network deployment would need TLS, individual operator identities, credential rotation and rate limits. Multiple application replicas would need shared persistence and a review of the H2-specific locking and uniqueness rules.

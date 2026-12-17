@@ -8,24 +8,9 @@ A Spring Boot API that registers devices, accepts measurements and opens or clos
 
 ## Quick start with Docker
 
-Download and extract the [source ZIP](https://github.com/armenaslikyan86/device-monitoring/archive/refs/heads/main.zip) or clone the repository. Open a terminal in the project folder. The only prerequisite for the demo is Docker with Compose v2 or later running Linux containers.
+Clone the repository or extract the [source ZIP](https://github.com/armenaslikyan86/device-monitoring/archive/refs/heads/main.zip). Open a terminal in the project folder. Use Docker with Compose v2 or later and Linux containers. The first build downloads dependencies and runs the full test suite.
 
-```sh
-docker compose run --rm --build demo
-```
-
-The first build downloads Java, Maven and the dependencies, then runs the full test suite. The [warehouse demo](src/test/java/dev/monitoring/WarehouseDemoTest.java) runs in a temporary container with an in-memory database, generated credentials and no external network access. It calls the real HTTP API, checks that the **same alert** opens and closes, then exits.
-
-```text
-Registered Warehouse-A Temp Sensor in Building 3
-Watching temperature > 80.0 (HIGH)
-87.3 -> OPEN    <alert-id> at 2026-03-20T10:15:00Z
-75.0 -> CLOSED  <alert-id> at 2026-03-20T10:15:30Z
-```
-
-### Start the API with Docker
-
-For an interactive demo, follow the [Swagger walkthrough](docs/user-guide.md). To start the API from Bash or Zsh, generate a private operator token and run Compose.
+In Bash or Zsh, generate an operator token and start the API.
 
 ```sh
 export OPERATOR_TOKEN="$(openssl rand -hex 32)"
@@ -35,9 +20,9 @@ docker compose logs -f api
 
 In Windows PowerShell, use `$env:OPERATOR_TOKEN = [guid]::NewGuid().ToString("N")` instead of the export line. The Docker commands are the same.
 
-After `Started MonitoringApplication`, press Ctrl+C to leave the log viewer. The API stays available at `http://127.0.0.1:8080/api`. Open [Swagger UI](http://127.0.0.1:8080/swagger-ui.html) or use the [curl walkthrough](#try-it-with-curl) in the same terminal. The operator token is required at runtime and never goes into the image.
+After `Started MonitoringApplication`, press Ctrl+C to leave the log viewer. The API stays available at `http://127.0.0.1:8080/api`. Open [Swagger UI](http://127.0.0.1:8080/swagger-ui.html) or use the [curl examples](#try-it-with-curl) in the same terminal. The operator token is required at runtime and never goes into the image.
 
-Run `docker compose down` to stop the API. The named volume keeps the H2 database when the container is replaced. The demo uses separate, temporary data.
+Run `docker compose down` to stop the API. The named volume keeps the H2 database when the container is replaced.
 
 ## Run without Docker
 
@@ -45,7 +30,6 @@ Use JDK 21 and the included Maven wrapper. On Windows, use `mvnw.cmd` in place o
 
 | Command | Purpose |
 | --- | --- |
-| `./mvnw -q -Dtest=WarehouseDemoTest test` | Run the warehouse demo |
 | `./mvnw clean verify` | Run the [full test suite](src/test/java/dev/monitoring) and build the executable JAR |
 | `./mvnw spring-boot:run` | Run the API after setting `OPERATOR_TOKEN` as above |
 
@@ -54,7 +38,7 @@ The local server uses the same address and saves data in `./data/`. Run one serv
 ## Try it with curl
 
 <details>
-<summary>Run the warehouse scenario in a terminal</summary>
+<summary>Register a sensor, configure a rule and check alert history</summary>
 
 With Docker, continue in the terminal where you exported the token. For the JDK route, run `./mvnw clean verify`, export the token and start `java -jar target/device-monitoring-1.0.0.jar &` in that terminal. Wait for startup before sending requests.
 
@@ -115,7 +99,7 @@ Creation returns 201. Successful ingestion, deactivation and deletion return 204
 
 ## Follow an alert in the logs
 
-While using Swagger, run `docker compose logs -f api` in a second terminal. Match `event=alert_opened` and `event=alert_closed` by `alertId`. Repeated breaches and retries do not produce more opening events. [The walkthrough](docs/user-guide.md#check-the-logs) shows an example.
+While using Swagger, run `docker compose logs -f api` in a second terminal. Match `event=alert_opened` and `event=alert_closed` by `alertId`. Repeated breaches and retries do not produce more opening events. [The user guide](docs/user-guide.md#check-the-logs) shows an example.
 
 ## Where to look in the code
 

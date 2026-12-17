@@ -8,12 +8,5 @@ services:
     volumes:
       - monitoring-data:/app/data
 
-  demo:
-    profiles: [demo]
-    build:
-      context: .
-      target: build
-    network_mode: none
-
 volumes:
   monitoring-data:

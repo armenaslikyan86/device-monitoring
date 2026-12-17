@@ -1,16 +1,16 @@
-package dev.monitoring.service;
+package dev.monitoring.logging;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
-final class LifecycleLog {
-    private static final Logger LOG = LoggerFactory.getLogger(LifecycleLog.class);
+public final class AfterCommitLogger {
+    private static final Logger LOG = LoggerFactory.getLogger(AfterCommitLogger.class);
 
-    private LifecycleLog() {}
+    private AfterCommitLogger() {}
 
-    static void afterCommit(String template, Object... arguments) {
+    public static void info(String template, Object... arguments) {
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override
             public void afterCommit() {

@@ -25,6 +25,7 @@ flowchart TD
 | [service](../src/main/java/dev/monitoring/service) | Transaction boundaries and workflows for devices, rules and readings |
 | [domain](../src/main/java/dev/monitoring/domain) | Plain Java records and enums for comparisons, retries and alert snapshots |
 | [repository](../src/main/java/dev/monitoring/repository) | Parameterized SQL, row mapping and locking for each table |
+| [logging](../src/main/java/dev/monitoring/logging) | Logs device, rule and alert changes after commit |
 | [config](../src/main/java/dev/monitoring/config) and [security](../src/main/java/dev/monitoring/security) | Swagger configuration, authorization, token generation and hashing |
 
 ## Follow one reading
@@ -104,7 +105,7 @@ The schema uses `CREATE TABLE IF NOT EXISTS`. New databases receive the constrai
 
 ## Logging and rollback
 
-[LifecycleLog](../src/main/java/dev/monitoring/service/LifecycleLog.java) writes events after the transaction commits. The alert insert reports whether a new row was created. On recovery, H2’s `FINAL TABLE` returns the ID of the updated row in the same statement. Neither operation emits a transition when no row changes. Administrative changes such as deactivation report the number of alerts closed.
+[AfterCommitLogger.info](../src/main/java/dev/monitoring/logging/AfterCommitLogger.java) writes events after the transaction commits. The alert insert reports whether a new row was created. On recovery, H2’s `FINAL TABLE` returns the ID of the updated row in the same statement. Neither operation emits a transition when no row changes. Administrative changes such as deactivation report the number of alerts closed.
 
 Lifecycle events contain IDs, flags, counts and severity. They omit credentials, device metadata and measurements. Unexpected database errors in controllers return a generic 500 response and log the exception type. The database remains the source of truth if the process stops between commit and logging.
 

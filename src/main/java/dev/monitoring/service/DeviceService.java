@@ -8,6 +8,7 @@ import dev.monitoring.dto.DeviceRequest;
 import dev.monitoring.dto.DeviceResponse;
 import dev.monitoring.dto.RegistrationResponse;
 import dev.monitoring.exception.ResourceNotFoundException;
+import dev.monitoring.logging.AfterCommitLogger;
 import dev.monitoring.repository.AlertRepository;
 import dev.monitoring.repository.DeviceRepository;
 import dev.monitoring.security.BearerTokens;
@@ -29,7 +30,7 @@ public class DeviceService {
         Device device = request.toDevice(UUID.randomUUID(), Device.Status.ACTIVE);
         String token = BearerTokens.generate();
         devices.insert(device, BearerTokens.hash(token));
-        LifecycleLog.afterCommit("event=device_registered deviceId={}", device.id());
+        AfterCommitLogger.info("event=device_registered deviceId={}", device.id());
         return new RegistrationResponse(DeviceResponse.from(device), token);
     }
 
@@ -45,7 +46,7 @@ public class DeviceService {
     public Device update(UUID id, DeviceRequest request) {
         Device device = request.toDevice(id, lockStatus(id));
         devices.updateDetails(device);
-        LifecycleLog.afterCommit("event=device_updated deviceId={}", id);
+        AfterCommitLogger.info("event=device_updated deviceId={}", id);
         return device;
     }
 
@@ -54,7 +55,7 @@ public class DeviceService {
         if (lockStatus(id) == Device.Status.ACTIVE) {
             devices.deactivate(id);
             int closed = alerts.closeForDevice(id);
-            LifecycleLog.afterCommit("event=device_deactivated deviceId={} alertsClosed={}", id, closed);
+            AfterCommitLogger.info("event=device_deactivated deviceId={} alertsClosed={}", id, closed);
         }
     }
 

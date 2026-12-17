@@ -8,6 +8,7 @@ import dev.monitoring.domain.AlertRule;
 import dev.monitoring.domain.Device;
 import dev.monitoring.domain.Metric;
 import dev.monitoring.exception.ReadingConflictException;
+import dev.monitoring.logging.AfterCommitLogger;
 import dev.monitoring.repository.AlertRepository;
 import dev.monitoring.repository.MetricRepository;
 import dev.monitoring.repository.RuleRepository;
@@ -55,14 +56,14 @@ public class MonitoringService {
     private void evaluate(AlertRule rule, Metric metric) {
         if (!rule.isViolatedBy(metric.value())) {
             alerts.closeOnRecovery(rule.id(), metric.timestamp()).ifPresent(alertId ->
-                    LifecycleLog.afterCommit("event=alert_closed deviceId={} ruleId={} alertId={}",
+                    AfterCommitLogger.info("event=alert_closed deviceId={} ruleId={} alertId={}",
                             rule.deviceId(), rule.id(), alertId));
             return;
         }
 
         Alert alert = Alert.open(rule, metric);
         if (alerts.openIfAbsent(alert)) {
-            LifecycleLog.afterCommit("event=alert_opened deviceId={} ruleId={} alertId={} severity={}",
+            AfterCommitLogger.info("event=alert_opened deviceId={} ruleId={} alertId={} severity={}",
                     alert.deviceId(), alert.ruleId(), alert.id(), alert.severity());
         }
     }

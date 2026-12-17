@@ -4,15 +4,15 @@
 
 A Spring Boot API that registers devices, accepts measurements and opens or closes alerts as readings cross operator-defined thresholds. Operators can query open alerts and their history.
 
-## Run the warehouse demo
+## Quick start with Docker
 
-Use **JDK 21**. The Maven wrapper downloads dependencies on the first run. On Windows, use `mvnw.cmd` in place of `./mvnw`.
+Download and extract the [source ZIP](https://github.com/armenaslikyan86/device-monitoring/archive/refs/heads/main.zip) or clone the repository. Open a terminal in the project folder. The only prerequisite for the demo is Docker with Compose v2 or later running Linux containers.
 
 ```sh
-./mvnw -q -Dtest=WarehouseDemoTest test
+docker compose run --rm --build demo
 ```
 
-The [demo](src/test/java/dev/monitoring/WarehouseDemoTest.java) starts the application on a random loopback port with a fresh in-memory H2 database. It calls the HTTP API with separate operator and sensor credentials, checks the responses and shuts down. Both lines should show the same alert ID.
+The first build downloads Java, Maven and the dependencies, then runs the full test suite. The [warehouse demo](src/test/java/dev/monitoring/WarehouseDemoTest.java) runs in a temporary container with an in-memory database, generated credentials and no external network access. It calls the real HTTP API, checks that the **same alert** opens and closes, then exits.
 
 ```text
 Registered Warehouse-A Temp Sensor in Building 3
@@ -21,28 +21,39 @@ Watching temperature > 80.0 (HIGH)
 75.0 -> CLOSED  <alert-id> at 2026-03-20T10:15:30Z
 ```
 
-Run **`./mvnw clean verify`** for the full suite and executable JAR. The [HTTP tests](src/test/java/dev/monitoring) cover management, authorization, validation, all three comparisons, independent rules, retries, concurrent submissions and alert history.
+### Start the API with Docker
 
-## Run the API locally
-
-```sh
-export OPERATOR_TOKEN="$(openssl rand -hex 32)"
-./mvnw spring-boot:run
-```
-
-The server listens on `http://127.0.0.1:8080`. H2 saves data under `./data/` across restarts. Stop with Ctrl+C. The operator token must be set at startup and contain 32–128 URL-safe letters, digits, underscores or hyphens. Generate a random value and keep it private.
-
-### Try it with curl
-
-For an interactive demo in one Bash or Zsh terminal, first build with `./mvnw clean verify` and stop any foreground server. Start the JAR in the background so the server and requests share the same token.
+For a running server, generate a private operator token in your terminal and start the API. In Bash or Zsh, run
 
 ```sh
 export OPERATOR_TOKEN="$(openssl rand -hex 32)"
-java -jar target/device-monitoring-1.0.0.jar &
-server_pid=$!
+docker compose up --build -d api
+docker compose logs -f api
 ```
 
-Wait for `Started MonitoringApplication`, then run the following in that terminal. These commands use curl and jq. Each run registers a new device.
+In Windows PowerShell, use `$env:OPERATOR_TOKEN = [guid]::NewGuid().ToString("N")` instead of the export line. The Docker commands are the same.
+
+After `Started MonitoringApplication`, press Ctrl+C to leave the log viewer. The API stays available at `http://127.0.0.1:8080/api`. Use the [curl walkthrough](#try-it-with-curl) in the same terminal. The operator token is required at runtime and never goes into the image.
+
+Run `docker compose down` to stop the API. The named volume keeps the H2 database when the container is replaced. The demo uses separate, temporary data.
+
+## Run without Docker
+
+Use JDK 21 and the included Maven wrapper. On Windows, use `mvnw.cmd` in place of `./mvnw`.
+
+| Command | Purpose |
+| --- | --- |
+| `./mvnw -q -Dtest=WarehouseDemoTest test` | Run the warehouse demo |
+| `./mvnw clean verify` | Run the [HTTP tests](src/test/java/dev/monitoring) and build the executable JAR |
+| `./mvnw spring-boot:run` | Run the API after setting `OPERATOR_TOKEN` as above |
+
+The local server uses the same address and saves data in `./data/`. Run one server at a time.
+
+## Try it with curl
+
+With Docker, continue in the terminal where you exported the token. For the JDK route, run `./mvnw clean verify`, export the token and start `java -jar target/device-monitoring-1.0.0.jar &` in that terminal. Wait for startup before sending requests.
+
+The following Bash or Zsh commands use curl and jq. Each run registers a new device.
 
 ```sh
 api() {
@@ -74,12 +85,7 @@ api "$device_token" metrics -d '{
 api "$OPERATOR_TOKEN" "alerts?deviceId=$id&status=CLOSED" | jq
 ```
 
-Stop this background server and clear the credentials when finished.
-
-```sh
-kill "$server_pid"
-unset OPERATOR_TOKEN registration device_token server_pid
-```
+When finished, stop the server with `docker compose down` or bring the background Java process to the foreground with `fg` and press Ctrl+C. Clear credentials with `unset OPERATOR_TOKEN registration device_token`.
 
 ## API reference
 

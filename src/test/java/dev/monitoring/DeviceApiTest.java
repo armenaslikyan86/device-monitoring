@@ -46,6 +46,22 @@ class DeviceApiTest extends ApiTestSupport {
     }
 
     @Test
+    void nestedListsDistinguishMissingDevicesFromEmptyPages() {
+        String missing = "/devices/" + UUID.randomUUID();
+        request("GET", missing + "/rules", OPERATOR, null, 404);
+        request("GET", missing + "/metrics", OPERATOR, null, 404);
+
+        Sensor sensor = register();
+        assertThat(get(sensor.rules()).size()).isZero();
+        assertThat(get(sensor.path() + "/metrics").size()).isZero();
+
+        createRule(sensor, HOT);
+        measure(sensor, "temperature", "75", 0);
+        assertThat(get(sensor.rules() + "?offset=1").size()).isZero();
+        assertThat(get(sensor.path() + "/metrics?offset=1").size()).isZero();
+    }
+
+    @Test
     void deactivationClosesOpenAlertsAndStopsIngestion() {
         Sensor sensor = register();
         createRule(sensor, HOT);

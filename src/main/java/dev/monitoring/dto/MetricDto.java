@@ -9,7 +9,6 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.PastOrPresent;
 import jakarta.validation.constraints.Size;
 
 @Schema(name = "Metric", example = """
@@ -18,7 +17,8 @@ import jakarta.validation.constraints.Size;
 public record MetricDto(
         @NotBlank @Size(max = 80) String metricName,
         @NotNull @Digits(integer = 18, fraction = 9) BigDecimal value,
-        @NotNull @PastOrPresent Instant timestamp) {
+        @Schema(description = "Device time, at most " + Metric.MAX_CLOCK_SKEW_SECONDS + " seconds ahead of server time.")
+        @NotNull Instant timestamp) {
 
     public Metric toMetric(UUID deviceId) {
         return new Metric(deviceId, metricName, value, timestamp);

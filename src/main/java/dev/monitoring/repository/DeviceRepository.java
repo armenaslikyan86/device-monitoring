@@ -39,6 +39,11 @@ public class DeviceRepository {
                 .param(tokenHash).query(UUID.class).optional();
     }
 
+    public boolean existsById(UUID id) {
+        return db.sql("select exists(select 1 from devices where id = ?)")
+                .param(id).query(Boolean.class).single();
+    }
+
     public Optional<Device> findById(UUID id) {
         return db.sql(SELECT + " where id = ?").param(id).query(this::mapDevice).optional();
     }

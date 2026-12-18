@@ -4,7 +4,6 @@ import java.util.List;
 import java.util.UUID;
 
 import dev.monitoring.domain.AlertRule;
-import dev.monitoring.dto.RuleRequest;
 import dev.monitoring.exception.ResourceNotFoundException;
 import dev.monitoring.logging.AfterCommitLogger;
 import dev.monitoring.repository.AlertRepository;
@@ -25,9 +24,9 @@ public class RuleService {
     }
 
     @Transactional
-    public AlertRule create(UUID deviceId, RuleRequest request) {
+    public AlertRule create(UUID deviceId, AlertRule.Definition definition) {
         devices.lockStatus(deviceId);
-        AlertRule rule = request.toRule(deviceId, UUID.randomUUID());
+        AlertRule rule = definition.toRule(deviceId, UUID.randomUUID());
         rules.insert(rule);
         AfterCommitLogger.info("event=rule_created deviceId={} ruleId={} enabled={}",
                 deviceId, rule.id(), rule.enabled());
@@ -39,14 +38,18 @@ public class RuleService {
     }
 
     public List<AlertRule> list(UUID deviceId, int limit, int offset) {
-        return rules.findByDevice(deviceId, limit, offset);
+        List<AlertRule> page = rules.findByDevice(deviceId, limit, offset);
+        if (page.isEmpty()) {
+            devices.requireExists(deviceId);
+        }
+        return page;
     }
 
     @Transactional
-    public AlertRule update(UUID deviceId, UUID id, RuleRequest request) {
+    public AlertRule update(UUID deviceId, UUID id, AlertRule.Definition definition) {
         devices.lockStatus(deviceId);
         AlertRule current = get(deviceId, id);
-        AlertRule replacement = request.toRule(deviceId, id);
+        AlertRule replacement = definition.toRule(deviceId, id);
         int closed = current.requiresClosureOnUpdate(replacement) ? alerts.closeForRule(id) : 0;
         rules.update(replacement);
         AfterCommitLogger.info("event=rule_updated deviceId={} ruleId={} enabled={} alertsClosed={}",

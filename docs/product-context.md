@@ -33,7 +33,8 @@ With `temperature GREATER_THAN 80`, a reading of exactly 80 closes an open alert
 
 ## Retries and configuration changes
 
-- **Ordering.** Each device and metric has an independent timeline. Retrying the latest timestamp and value succeeds without another write. A conflicting value at that time or an older reading returns 409. Future timestamps return 400.
+- **Ordering.** Each device and metric has an independent timeline. Retrying the latest timestamp and value succeeds without another write. A conflicting value at that time or an older reading returns 409.
+- **Clock skew.** The API accepts timestamps up to 30 seconds ahead of the server and keeps the device’s original time. Anything further ahead returns 400. If a device adjusts its clock backwards, older readings still return 409.
 - **Rule edits.** Changing a threshold, operator or severity affects evaluation on the next reading. The severity and value of an existing incident stay as recorded. Enabling a rule does not replay previous readings.
-- **Closing incidents.** Recovery uses measurement time. Disabling a rule, changing its metric, deleting it or deactivating its device closes outstanding alerts at server time. Deleted rules disappear from management endpoints while their alerts remain readable.
+- **Closing incidents.** Recovery uses measurement time. Disabling a rule, changing its metric, deleting it or deactivating its device closes outstanding alerts at server time or the alert’s opening time, whichever is later. Deleted rules disappear from management endpoints while their alerts remain readable.
 - **Deactivation.** A new device is ACTIVE. Deactivation is idempotent. An INACTIVE device stays visible and retains its history. Further submissions return 409. There is no automatic inactivity timer or reactivation endpoint.

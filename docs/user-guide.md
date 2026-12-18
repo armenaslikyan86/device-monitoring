@@ -109,9 +109,9 @@ If your clipboard still holds a token, clear it with `printf '' | pbcopy`.
 | Symptom | What to check |
 | --- | --- |
 | Swagger does not load | Run `docker compose ps` and `docker compose logs api`. Check the operator token was set before startup and port 8080 is free. |
-| 400 | Use one of the sample bodies, a timestamp in the past and the exact enum spelling. |
+| 400 | Check the request body and enum spelling. The timestamp can be at most 30 seconds ahead of the server. |
 | 401 | Authorize again with the raw token. Omit the word `Bearer`. A new operator token requires recreating the API container. |
 | 403 | Verify which token you pasted. Only the device can submit metrics. All reads and management calls use the operator token. |
-| 404 | Check that the rule belongs to the device and the correct IDs are in the path. |
+| 404 | Check the device ID first. If the device exists, check that the rule belongs to it. |
 | 409 | Check for an inactive device or a conflicting or older reading. Use a later measurement time that is still in the past. |
 | No open alert | Check the device ID, exact metric name, enabled flag and threshold. A reading of exactly 80 does not exceed 80. |

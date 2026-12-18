@@ -1,10 +1,12 @@
 package dev.monitoring.controller;
 
 import java.security.Principal;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
 import dev.monitoring.domain.Alert;
+import dev.monitoring.domain.Metric;
 import dev.monitoring.dto.AlertResponse;
 import dev.monitoring.dto.MetricDto;
 import dev.monitoring.service.MonitoringService;
@@ -22,6 +24,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
 
 @RestController
 @RequestMapping("/api")
@@ -37,10 +40,16 @@ class MonitoringController {
     @PostMapping("/metrics")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void record(Principal device, @Valid @RequestBody MetricDto metric) {
-        monitoring.record(metric.toMetric(UUID.fromString(device.getName())));
+        Metric reading = metric.toMetric(UUID.fromString(device.getName()));
+        if (reading.isTooFarAheadOf(Instant.now())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Timestamp exceeds server time by more than " + Metric.MAX_CLOCK_SKEW_SECONDS + " seconds");
+        }
+        monitoring.record(reading);
     }
 
-    @Operation(summary = "View device readings, newest first", tags = "Metrics")
+    @Operation(summary = "View device readings, newest first", tags = "Metrics",
+            description = "Returns an empty list if there are no readings and 404 if the device does not exist.")
     @GetMapping("/devices/{deviceId}/metrics")
     List<MetricDto> metrics(@PathVariable UUID deviceId,
                             @RequestParam(defaultValue = "50") @Min(1) @Max(200) int limit,

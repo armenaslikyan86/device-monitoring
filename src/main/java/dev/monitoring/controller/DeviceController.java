@@ -37,7 +37,8 @@ class DeviceController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     RegistrationResponse register(@Valid @RequestBody DeviceRequest details) {
-        return devices.register(details);
+        var registration = devices.register(details.toDetails());
+        return new RegistrationResponse(DeviceResponse.from(registration.device()), registration.deviceToken());
     }
 
     @Operation(summary = "List devices")
@@ -56,7 +57,7 @@ class DeviceController {
     @Operation(summary = "Replace device details")
     @PutMapping("/{id}")
     DeviceResponse update(@PathVariable UUID id, @Valid @RequestBody DeviceRequest details) {
-        return DeviceResponse.from(devices.update(id, details));
+        return DeviceResponse.from(devices.update(id, details.toDetails()));
     }
 
     @Operation(summary = "Deactivate a device and close its alerts")

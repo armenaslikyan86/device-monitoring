@@ -1,5 +1,6 @@
 package dev.monitoring;
 
+import java.time.Instant;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -91,6 +92,29 @@ class MonitoringApiTest extends ApiTestSupport {
         assertThat(metrics.get(2).get("metricName").asString()).isEqualTo("humidity");
         assertThat(get(sensor.alerts() + "&status=OPEN").size()).isZero();
         assertThat(get(sensor.alerts() + "&status=CLOSED").size()).isOne();
+    }
+
+    @Test
+    void acceptsSmallClockSkewAndKeepsTheOriginalTimestampOnRetry() {
+        Sensor sensor = register();
+        createRule(sensor, HOT);
+        Instant timestamp = Instant.now().plusSeconds(20);
+        String body = """
+                {"metricName":"temperature","value":87.3,"timestamp":"%s"}
+                """;
+
+        request("POST", "/metrics", sensor.token(), body.formatted(timestamp), 204);
+        request("POST", "/metrics", sensor.token(), body.formatted(timestamp), 204);
+        request("POST", "/metrics", sensor.token(), body.formatted(timestamp.plusSeconds(120)), 400);
+
+        var readings = get(sensor.path() + "/metrics");
+        assertThat(readings.size()).isOne();
+        assertThat(Instant.parse(readings.get(0).get("timestamp").asString())).isEqualTo(timestamp);
+        request("POST", sensor.path() + "/deactivate", OPERATOR, null, 204);
+        var history = get(sensor.alerts() + "&status=CLOSED");
+        assertThat(history.size()).isOne();
+        assertThat(Instant.parse(history.get(0).get("openedAt").asString())).isEqualTo(timestamp);
+        assertThat(Instant.parse(history.get(0).get("closedAt").asString())).isAfterOrEqualTo(timestamp);
     }
 
     @Test

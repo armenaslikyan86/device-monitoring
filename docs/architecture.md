@@ -21,7 +21,7 @@ flowchart TD
 | Package | Responsibility |
 | --- | --- |
 | [controller](../src/main/java/dev/monitoring/controller) | HTTP routes, authenticated device identity, validation and error responses |
-| [dto](../src/main/java/dev/monitoring/dto) | JSON request and response shapes, Swagger examples and conversions |
+| [dto](../src/main/java/dev/monitoring/dto) | Request validation, Swagger examples and mapping between JSON and domain values |
 | [service](../src/main/java/dev/monitoring/service) | Transaction boundaries and workflows for devices, rules and readings |
 | [domain](../src/main/java/dev/monitoring/domain) | Plain Java records and enums for comparisons, retries and alert snapshots |
 | [repository](../src/main/java/dev/monitoring/repository) | Parameterized SQL, row mapping and locking for each table |
@@ -31,7 +31,7 @@ flowchart TD
 ## POST /api/metrics
 
 1. [ApiSecurity](../src/main/java/dev/monitoring/config/ApiSecurity.java) looks up the device by the SHA-256 digest of its bearer token. Only a device can submit readings. Management and history require the operator credential.
-2. [MonitoringController](../src/main/java/dev/monitoring/controller/MonitoringController.java) validates the JSON and combines it with the authenticated device ID. The client cannot supply a different ID in the request.
+2. [MonitoringController](../src/main/java/dev/monitoring/controller/MonitoringController.java) combines the validated JSON with the authenticated device ID and rejects timestamps more than 30 seconds ahead of the server. The client cannot supply a different ID in the request.
 3. [MonitoringService.record](../src/main/java/dev/monitoring/service/MonitoringService.java) starts a transaction, locks the device row and checks its status. [Metric](../src/main/java/dev/monitoring/domain/Metric.java) identifies a retry of the latest reading. Older or conflicting readings are rejected.
 4. The service saves the reading and loads the enabled rules for that device and metric. [AlertRule](../src/main/java/dev/monitoring/domain/AlertRule.java) compares the value to its threshold.
 5. [AlertRepository](../src/main/java/dev/monitoring/repository/AlertRepository.java) opens an alert on the first breach of a rule. The first normal reading closes it at the measurement time. A failure rolls back the reading and all alert changes for that request.

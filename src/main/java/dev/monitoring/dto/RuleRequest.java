@@ -1,7 +1,6 @@
 package dev.monitoring.dto;
 
 import java.math.BigDecimal;
-import java.util.UUID;
 
 import dev.monitoring.domain.AlertRule;
 import dev.monitoring.domain.Operator;
@@ -22,7 +21,7 @@ public record RuleRequest(
         @NotNull Severity severity,
         @NotNull Boolean enabled) {
 
-    public AlertRule toRule(UUID deviceId, UUID ruleId) {
-        return new AlertRule(ruleId, deviceId, metricName, operator, threshold, severity, enabled);
+    public AlertRule.Definition toDefinition() {
+        return new AlertRule.Definition(metricName, operator, threshold, severity, enabled);
     }
 }

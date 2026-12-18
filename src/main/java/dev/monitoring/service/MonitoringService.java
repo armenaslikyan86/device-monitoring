@@ -69,7 +69,11 @@ public class MonitoringService {
     }
 
     public List<Metric> metrics(UUID deviceId, int limit, int offset) {
-        return metrics.findByDevice(deviceId, limit, offset);
+        List<Metric> page = metrics.findByDevice(deviceId, limit, offset);
+        if (page.isEmpty()) {
+            devices.requireExists(deviceId);
+        }
+        return page;
     }
 
     public List<Alert> alerts(UUID deviceId, Alert.Status status, int limit, int offset) {

@@ -92,6 +92,8 @@ All paths start with `/api`. Send JSON and `Authorization: Bearer <token>`. Only
 
 Lists accept `limit` (default 50, maximum 200) and `offset` (default 0). PUT takes the same fields as creation. Device types are free text. Rule operators are `GREATER_THAN`, `LESS_THAN` and `EQUALS`. Severities are `LOW`, `MEDIUM`, `HIGH` and `CRITICAL`.
 
+Listing rules or readings for an unknown device returns 404. An existing device with no results returns 200 and `[]`. Device clocks can be up to 30 seconds ahead of the server.
+
 Creation returns 201. Successful ingestion, deactivation and deletion return 204. Invalid input returns 400, missing or invalid credentials 401, insufficient permission 403, missing individual resources 404 and conflicting readings 409.
 
 ## Tests

@@ -37,10 +37,11 @@ class RuleController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     RuleResponse create(@PathVariable UUID deviceId, @Valid @RequestBody RuleRequest rule) {
-        return RuleResponse.from(rules.create(deviceId, rule));
+        return RuleResponse.from(rules.create(deviceId, rule.toDefinition()));
     }
 
-    @Operation(summary = "List rules for a device")
+    @Operation(summary = "List rules for a device",
+            description = "Returns an empty list if there are no rules and 404 if the device does not exist.")
     @GetMapping
     List<RuleResponse> list(@PathVariable UUID deviceId,
                             @RequestParam(defaultValue = "50") @Min(1) @Max(200) int limit,
@@ -58,7 +59,7 @@ class RuleController {
     @PutMapping("/{id}")
     RuleResponse update(@PathVariable UUID deviceId, @PathVariable UUID id,
                         @Valid @RequestBody RuleRequest rule) {
-        return RuleResponse.from(rules.update(deviceId, id, rule));
+        return RuleResponse.from(rules.update(deviceId, id, rule.toDefinition()));
     }
 
     @Operation(summary = "Delete a rule and preserve its alert history")

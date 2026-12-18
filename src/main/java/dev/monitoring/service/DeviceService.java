@@ -4,9 +4,6 @@ import java.util.List;
 import java.util.UUID;
 
 import dev.monitoring.domain.Device;
-import dev.monitoring.dto.DeviceRequest;
-import dev.monitoring.dto.DeviceResponse;
-import dev.monitoring.dto.RegistrationResponse;
 import dev.monitoring.exception.ResourceNotFoundException;
 import dev.monitoring.logging.AfterCommitLogger;
 import dev.monitoring.repository.AlertRepository;
@@ -25,13 +22,20 @@ public class DeviceService {
         this.alerts = alerts;
     }
 
+    public record Registration(Device device, String deviceToken) {
+        @Override
+        public String toString() {
+            return "Registration[deviceId=" + device.id() + "]";
+        }
+    }
+
     @Transactional
-    public RegistrationResponse register(DeviceRequest request) {
-        Device device = request.toDevice(UUID.randomUUID(), Device.Status.ACTIVE);
+    public Registration register(Device.Details details) {
+        Device device = details.toDevice(UUID.randomUUID(), Device.Status.ACTIVE);
         String token = BearerTokens.generate();
         devices.insert(device, BearerTokens.hash(token));
         AfterCommitLogger.info("event=device_registered deviceId={}", device.id());
-        return new RegistrationResponse(DeviceResponse.from(device), token);
+        return new Registration(device, token);
     }
 
     public List<Device> list(int limit, int offset) {
@@ -43,8 +47,8 @@ public class DeviceService {
     }
 
     @Transactional
-    public Device update(UUID id, DeviceRequest request) {
-        Device device = request.toDevice(id, lockStatus(id));
+    public Device update(UUID id, Device.Details details) {
+        Device device = details.toDevice(id, lockStatus(id));
         devices.updateDetails(device);
         AfterCommitLogger.info("event=device_updated deviceId={}", id);
         return device;
@@ -56,6 +60,12 @@ public class DeviceService {
             devices.deactivate(id);
             int closed = alerts.closeForDevice(id);
             AfterCommitLogger.info("event=device_deactivated deviceId={} alertsClosed={}", id, closed);
+        }
+    }
+
+    void requireExists(UUID id) {
+        if (!devices.existsById(id)) {
+            throw missingDevice();
         }
     }
 

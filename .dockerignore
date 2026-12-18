@@ -1,3 +1,4 @@
+# Keep local data and credentials out of the Docker build context.
 *
 !pom.xml
 !src/

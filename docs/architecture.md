@@ -115,4 +115,24 @@ Lifecycle events contain IDs, flags, counts and severity. They omit credentials,
 
 The container runs as a non-root user with a named volume at `/app/data`. The host publishes port 8080 on loopback. Local JDK runs use `./data/`. The [HTTP tests](../src/test/java/dev/monitoring) use an in-memory database and random ports.
 
-Swagger UI and its OpenAPI schema can be read without credentials. Operations still require the appropriate token. This local single-instance design uses one operator credential and long-lived device tokens. Network deployment would need TLS, individual operator identities, credential rotation and rate limits. Multiple application replicas would need shared persistence and a review of the H2-specific locking and uniqueness rules.
+Swagger UI and the OpenAPI schema are public. API calls require an operator or device token.
+
+## Production and scalability
+
+### Before going to production
+
+For local use, I kept everything in one Spring Boot application with H2 and a single operator token. I’d keep the same service in production and change how we run it.
+
+- Replace the shared token with individual operator accounts through OpenID Connect. That way we can record who changed a rule and revoke one person’s access.
+- Use HTTPS, keep secrets in a secret manager and support rotating or revoking a device token without registering the device again.
+- Move from H2 to PostgreSQL and use Flyway for schema changes. I’d run the concurrency tests against PostgreSQL to make sure two readings arriving together can’t open two alerts for the same rule.
+- Set up health checks, rate limits and monitoring for slow requests, errors and database lock waits. I’d also agree on how long to keep readings and test restoring the database from a backup.
+
+### Scaling the API
+
+I’d run separate load tests for alert queries and incoming readings.
+
+- **More operators.** If 1,000 operators refresh their alerts every 5 seconds, that’s 200 requests per second on average. I’d check the query plan for `GET /api/alerts` and tune the indexes first. If operators need live updates, I’d consider pushing changes with Server-Sent Events.
+- **More devices.** I’d measure how long it takes to save a reading and evaluate its rules. With a shared database, we can run several API instances behind a load balancer. Writes for the same device still wait on the same row lock.
+
+I’d keep processing readings synchronously while the API can handle peak traffic. If bursts become a problem, I’d consider Kafka with the device ID as the partition key. In that case, `202 Accepted` would mean the reading was queued. The alert might only appear after the device gets its response.

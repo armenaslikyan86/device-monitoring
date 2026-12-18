@@ -4,7 +4,7 @@
 
 Spring Boot API for monitoring devices. Each reading can open or close an alert. A rule can have only one open alert at a time.
 
-[Swagger guide](docs/user-guide.md) · [Alert rules](docs/product-context.md) · [Architecture](docs/architecture.md) · [Database schema](docs/architecture.md#database-relationships)
+[Swagger guide](docs/user-guide.md) · [Alert rules](docs/product-context.md) · [Architecture](docs/architecture.md) · [Database schema](docs/architecture.md#database-relationships) · [Production and scalability](docs/architecture.md#production-and-scalability)
 
 ## Run with Docker
 

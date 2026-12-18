@@ -1,6 +1,6 @@
 # Working on device monitoring
 
-Read [product context](docs/product-context.md) for behavior and [architecture](docs/architecture.md) for code ownership. The [user guide](docs/user-guide.md) is the manual acceptance path.
+[Domain rules](docs/product-context.md) · [Architecture](docs/architecture.md) · [Swagger guide](docs/user-guide.md)
 
 - Use Java 21 and the Maven wrapper. Run `./mvnw clean verify` or `docker compose build api`.
 - Keep HTTP mapping and validation in controllers and DTOs. Use plain Java for domain decisions, services for transactions and repositories for parameterized JDBC calls.

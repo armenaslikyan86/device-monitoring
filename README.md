@@ -2,15 +2,13 @@
 
 [![Verify](https://github.com/armenaslikyan86/device-monitoring/actions/workflows/verify.yml/badge.svg)](https://github.com/armenaslikyan86/device-monitoring/actions/workflows/verify.yml)
 
-A Spring Boot API that registers devices, accepts measurements and opens or closes alerts as readings cross operator-defined thresholds. Operators can query open alerts and their history.
+Spring Boot API for monitoring devices. Each reading can open or close an alert. A rule can have only one open alert at a time.
 
-**[Step-by-step Swagger guide](docs/user-guide.md)** · [Domain and alert lifecycle](docs/product-context.md) · [Architecture and code tour](docs/architecture.md) · [Database diagram](docs/architecture.md#database-relationships)
+[Swagger guide](docs/user-guide.md) · [Alert rules](docs/product-context.md) · [Architecture](docs/architecture.md) · [Database schema](docs/architecture.md#database-relationships)
 
-## Quick start with Docker
+## Run with Docker
 
-Clone the repository or extract the [source ZIP](https://github.com/armenaslikyan86/device-monitoring/archive/refs/heads/main.zip). Open a terminal in the project folder. Use Docker with Compose v2 or later and Linux containers. The first build downloads dependencies and runs the full test suite.
-
-In Bash or Zsh, generate an operator token and start the API.
+Run from the project root with Docker Compose v2 or later.
 
 ```sh
 export OPERATOR_TOKEN="$(openssl rand -hex 32)"
@@ -18,31 +16,28 @@ docker compose up --build -d api
 docker compose logs -f api
 ```
 
-In Windows PowerShell, use `$env:OPERATOR_TOKEN = [guid]::NewGuid().ToString("N")` instead of the export line. The Docker commands are the same.
+Once you see `Started MonitoringApplication`, press Ctrl+C to leave the logs. The API keeps running. Open [Swagger UI](http://127.0.0.1:8080/swagger-ui.html) and [authorize the operator](docs/user-guide.md#2-authorize-the-operator), or run the [curl example](#try-it-with-curl) in the same terminal.
 
-After `Started MonitoringApplication`, press Ctrl+C to leave the log viewer. The API stays available at `http://127.0.0.1:8080/api`. Open [Swagger UI](http://127.0.0.1:8080/swagger-ui.html) or use the [curl examples](#try-it-with-curl) in the same terminal. The operator token is required at runtime and never goes into the image.
-
-Run `docker compose down` to stop the API. The named volume keeps the H2 database when the container is replaced.
+Stop the API with `docker compose down`. The database stays in the Docker volume.
 
 ## Run without Docker
 
-Use JDK 21 and the included Maven wrapper. On Windows, use `mvnw.cmd` in place of `./mvnw`.
+With JDK 21 installed, run the tests and start the API using the Maven wrapper.
 
-| Command | Purpose |
-| --- | --- |
-| `./mvnw clean verify` | Run the [full test suite](src/test/java/dev/monitoring) and build the executable JAR |
-| `./mvnw spring-boot:run` | Run the API after setting `OPERATOR_TOKEN` as above |
+```sh
+./mvnw clean verify
+export OPERATOR_TOKEN="$(openssl rand -hex 32)"
+./mvnw spring-boot:run
+```
 
-The local server uses the same address and saves data in `./data/`. Run one server at a time.
+Both options use port 8080. The local Java process stores data in `./data/`. Press Ctrl+C to stop it.
 
 ## Try it with curl
 
 <details>
 <summary>Register a sensor, configure a rule and check alert history</summary>
 
-With Docker, continue in the terminal where you exported the token. For the JDK route, run `./mvnw clean verify`, export the token and start `java -jar target/device-monitoring-1.0.0.jar &` in that terminal. Wait for startup before sending requests.
-
-The following Bash or Zsh commands use curl and jq. Each run registers a new device.
+Run this in the terminal where you started Docker Compose. It requires `curl` and `jq`. Each run registers a new device.
 
 ```sh
 api() {
@@ -55,8 +50,8 @@ registration=$(api "$OPERATOR_TOKEN" devices -d '{
   "name":"Warehouse-A Temp Sensor","type":"SENSOR","location":"Building 3",
   "attributes":{"serialNumber":"SN-00123","vendor":"Acme"}
 }')
-id=$(echo "$registration" | jq -er '.device.id')
-device_token=$(echo "$registration" | jq -er '.deviceToken')
+id=$(printf '%s' "$registration" | jq -er '.device.id')
+device_token=$(printf '%s' "$registration" | jq -er '.deviceToken')
 
 api "$OPERATOR_TOKEN" "devices/$id/rules" -d '{
   "metricName":"temperature","operator":"GREATER_THAN","threshold":80.0,
@@ -74,7 +69,9 @@ api "$device_token" metrics -d '{
 api "$OPERATOR_TOKEN" "alerts?deviceId=$id&status=CLOSED" | jq
 ```
 
-When finished, stop the server with `docker compose down` or bring the background Java process to the foreground with `fg` and press Ctrl+C. Clear credentials with `unset OPERATOR_TOKEN registration device_token`.
+The two alert queries should return the same alert ID. The first shows `OPEN` at 87.3. The second shows `CLOSED` with the original trigger value.
+
+Run `unset registration device_token OPERATOR_TOKEN` to clear the credentials from the shell.
 
 </details>
 
@@ -88,7 +85,7 @@ All paths start with `/api`. Send JSON and `Authorization: Bearer <token>`. Only
 | GET, PUT | `/devices/{id}` | Read or replace name, type, location and optional attributes |
 | POST | `/devices/{id}/deactivate` | Mark inactive and close open alerts |
 | POST, GET | `/devices/{id}/rules` | Create or list rules for the device |
-| GET, PUT, DELETE | `/devices/{id}/rules/{ruleId}` | Read, replace or delete a rule |
+| GET, PUT, DELETE | `/devices/{id}/rules/{id}` | Read, replace or delete a rule |
 | POST | `/metrics` | Record a measurement for the authenticated device |
 | GET | `/devices/{id}/metrics` | Read measurements, newest first |
 | GET | `/alerts` | List alerts, optionally filtered by `deviceId` and `status=OPEN` or `CLOSED` |
@@ -97,16 +94,9 @@ Lists accept `limit` (default 50, maximum 200) and `offset` (default 0). PUT tak
 
 Creation returns 201. Successful ingestion, deactivation and deletion return 204. Invalid input returns 400, missing or invalid credentials 401, insufficient permission 403, missing individual resources 404 and conflicting readings 409.
 
-## Follow an alert in the logs
+## Tests
 
-While using Swagger, run `docker compose logs -f api` in a second terminal. Match `event=alert_opened` and `event=alert_closed` by `alertId`. Repeated breaches and retries do not produce more opening events. [The user guide](docs/user-guide.md#check-the-logs) shows an example.
+`./mvnw clean verify` runs the [unit and integration tests](src/test/java/dev/monitoring). The Docker build runs the same suite.
 
-## Where to look in the code
-
-- [MonitoringService.record](src/main/java/dev/monitoring/service/MonitoringService.java) saves the reading and evaluates all matching rules in one database transaction.
-- [Domain records](src/main/java/dev/monitoring/domain) implement comparisons, retry detection and alert snapshots. [Repositories](src/main/java/dev/monitoring/repository) own all SQL.
-- [The database schema](src/main/resources/schema.sql) enforces one open alert per rule while preserving history.
-- [API security](src/main/java/dev/monitoring/config/ApiSecurity.java) separates operator and device permissions. Swagger UI and the [OpenAPI schema](http://127.0.0.1:8080/v3/api-docs) are readable without credentials.
-- [HTTP tests](src/test/java/dev/monitoring) cover management, authorization, input validation, thresholds, concurrency, retries and recovery. [Transaction tests](src/test/java/dev/monitoring/AlertTransactionTest.java) force a database error to verify rollback and check which events reach the logs.
-
-This is a single-instance local application. Operators query alerts through the API. The [architecture guide](docs/architecture.md) covers persistence, credentials and production considerations.
+- [AlertLifecycleTest](src/test/java/dev/monitoring/AlertLifecycleTest.java) checks that a reading of 87.3 opens an alert and a reading of 75 closes the same alert.
+- [AlertTransactionTest](src/test/java/dev/monitoring/AlertTransactionTest.java) forces a database error and checks that the transaction rolls back without logging a successful alert.

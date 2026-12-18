@@ -2,13 +2,11 @@
 
 [Quick start](../README.md) · [Product context](product-context.md) · [Architecture](architecture.md)
 
-Use Swagger UI to register a sensor, configure a temperature threshold and check when an alert opens and closes. These requests save data in the local database.
+The example uses a warehouse sensor with a temperature limit of 80. A reading of 87.3 opens a HIGH alert. A later reading of 75 closes it.
 
 ## 1. Start the API
 
-Open a terminal in the directory containing `compose.yaml`. Start Docker first. Use the commands for your shell.
-
-**macOS or Linux with Bash or Zsh**
+If the API is already running, skip to [authorization](#2-authorize-the-operator). Otherwise, start Docker and run these commands from the project root.
 
 ```sh
 export OPERATOR_TOKEN="$(openssl rand -hex 32)"
@@ -16,29 +14,21 @@ docker compose up --build -d api
 docker compose logs -f api
 ```
 
-**Windows PowerShell**
-
-```powershell
-$env:OPERATOR_TOKEN = [guid]::NewGuid().ToString("N")
-docker compose up --build -d api
-docker compose logs -f api
-```
-
-When the logs show `Started MonitoringApplication`, press Ctrl+C to stop following the logs. The container keeps running. Keep this terminal open for the next step.
+When `Started MonitoringApplication` appears, press Ctrl+C to leave the logs. Keep this terminal open.
 
 ## 2. Authorize the operator
 
-1. Open [Swagger UI](http://127.0.0.1:8080/swagger-ui.html). The machine-readable [OpenAPI schema](http://127.0.0.1:8080/v3/api-docs) is also available.
-2. Copy the operator token from that terminal. On macOS use `printf %s "$OPERATOR_TOKEN" | pbcopy`. On Windows use `Set-Clipboard -Value $env:OPERATOR_TOKEN`. On Linux with Wayland use `printf %s "$OPERATOR_TOKEN" | wl-copy`, or display it privately with `echo "$OPERATOR_TOKEN"` and copy the value.
-3. Click **Authorize** at the top. Under **operator**, paste just the token, click **Authorize**, then **Close**. Leave **device** empty for now.
+1. Run `printf %s "$OPERATOR_TOKEN" | pbcopy` in the same terminal.
+2. Open [Swagger UI](http://127.0.0.1:8080/swagger-ui.html) and click **Authorize**.
+3. Paste the token under **operator**, click **Authorize**, then **Close**. Leave **device** empty.
 
-Keep request headers and registration responses private. They contain credentials. Reloading the page clears Swagger authorization.
+Swagger clears authorization on reload. Keep generated curl commands and registration responses private because they contain tokens.
 
 ## 3. Register a device
 
-Expand **Devices → POST /api/devices**. Click **Try it out**, keep the prefilled Warehouse-A Temp Sensor example and click **Execute**. Use this same pattern for each operation below. If **Execute** is already available, the operation is editable.
+Under **Devices**, open `POST /api/devices`. Click **Try it out**, keep the Warehouse-A Temp Sensor example and click **Execute**.
 
-Under **Server response**, check for **201**. Save both values from the actual response, without the quotation marks.
+Copy these two values from the **201** response without the quotes.
 
 | Value | Where it goes |
 | --- | --- |
@@ -49,7 +39,7 @@ Registration returns the device token only once. Store it securely. If you lose 
 
 ## 4. Create the rule
 
-Open **Alert rules → POST /api/devices/{deviceId}/rules**. Enter the device ID and use the prefilled body.
+Under **Alert rules**, run `POST /api/devices/{deviceId}/rules` with the device ID and the prefilled body.
 
 ```json
 {
@@ -61,46 +51,58 @@ Open **Alert rules → POST /api/devices/{deviceId}/rules**. Enter the device ID
 }
 ```
 
-Expect **201**. The returned `id` identifies the rule. Creating a rule alone does not open an alert.
+The **201** response includes the rule ID. The rule takes effect on the next reading.
 
 ## 5. Trigger the alert
 
 Open **Authorize** again. Under **device**, paste the `deviceToken`, click **Authorize**, then **Close**. Keep the operator authorized too. Swagger selects the correct token for each operation.
 
-Run **Metrics → POST /api/metrics** with the example below. The token tells the server which device sent the reading.
+Under **Metrics**, run `POST /api/metrics`. The device token identifies the sensor.
 
 ```json
 {"metricName":"temperature","value":87.3,"timestamp":"2026-03-20T10:15:00Z"}
 ```
 
-Expect **204** with an empty body. Open **Alerts → GET /api/alerts**, enter the device ID, choose **OPEN** and execute. Expect **200** with one HIGH alert, a trigger value of 87.3 and a null `closedAt`. Note its `id`.
+The API returns **204** with an empty body. Under **Alerts**, run `GET /api/alerts` with the device ID and `status=OPEN`. Look for one HIGH alert with `triggerValue=87.3` and `closedAt=null`. Keep its `id`.
 
 ## 6. Confirm recovery
 
-Return to **POST /api/metrics**. Replace the body with the following reading and execute again. Both the value and timestamp change.
+Send a second reading to `POST /api/metrics` with a later timestamp.
 
 ```json
 {"metricName":"temperature","value":75.0,"timestamp":"2026-03-20T10:15:30Z"}
 ```
 
-Expect **204**. Repeat **GET /api/alerts** with the same device ID. **OPEN** should return `[]`. **CLOSED** should return the same alert ID with `closedAt` set to 10:15:30 UTC. The trigger value stays at 87.3. Use **GET /api/devices/{deviceId}/metrics** to see both measurements.
+After the **204** response, repeat `GET /api/alerts` for the same device.
+
+- `status=OPEN` returns `[]`.
+- `status=CLOSED` returns the same alert ID. The trigger value stays at 87.3 and `closedAt` is 10:15:30 UTC.
+
+Use `GET /api/devices/{deviceId}/metrics` to see both readings.
 
 ### Check the logs
 
-With the API running, open a second terminal in the project folder and run `docker compose logs --tail=30 -f api`. Look for two lines like these, shown here with shortened IDs.
+Run `docker compose logs --tail=30 -f api` in the project folder. Match the two events by `alertId`. IDs are shortened here.
 
 ```text
 event=alert_opened deviceId=d1 ruleId=r1 alertId=a1 severity=HIGH
 event=alert_closed deviceId=d1 ruleId=r1 alertId=a1
 ```
 
-The same `alertId` appears when a reading opens an alert and when another reading closes it. Compare it with the ID in **GET /api/alerts**. The log timestamp is when the server processed the change. The API shows the measurement times. Press Ctrl+C to stop following logs.
+Logs show when the server processed each reading. The API shows when the sensor took it. Press Ctrl+C to leave the logs.
 
 ## 7. Manage the rule and stop the API
 
 A later reading above the threshold opens a new alert. To edit the rule, use **PUT /api/devices/{deviceId}/rules/{id}** with the device and rule IDs and the complete rule body. Set `enabled` to false to stop evaluation. Deactivating a device stops further submissions permanently.
 
-Close the Swagger tab, clear your clipboard and run `docker compose down`. Saved data stays in the named volume. Clear the terminal credential with `unset OPERATOR_TOKEN` in Bash or Zsh, or `Remove-Item Env:OPERATOR_TOKEN` in PowerShell.
+Close Swagger and run the following commands in the original terminal. Docker keeps the database in a named volume.
+
+```sh
+docker compose down
+unset OPERATOR_TOKEN
+```
+
+If your clipboard still holds a token, clear it with `printf '' | pbcopy`.
 
 ## Troubleshooting
 

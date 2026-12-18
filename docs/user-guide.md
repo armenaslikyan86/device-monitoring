@@ -113,5 +113,5 @@ If your clipboard still holds a token, clear it with `printf '' | pbcopy`.
 | 401 | Authorize again with the raw token. Omit the word `Bearer`. A new operator token requires recreating the API container. |
 | 403 | Verify which token you pasted. Only the device can submit metrics. All reads and management calls use the operator token. |
 | 404 | Check the device ID first. If the device exists, check that the rule belongs to it. |
-| 409 | Check for an inactive device or a conflicting or older reading. Use a later measurement time that is still in the past. |
+| 409 | Check that the device is active. For a new reading, use a timestamp later than the last reading for that device and metric. |
 | No open alert | Check the device ID, exact metric name, enabled flag and threshold. A reading of exactly 80 does not exceed 80. |
